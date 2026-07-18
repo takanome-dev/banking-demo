@@ -198,8 +198,18 @@
           "config": {
             "amount": 1000000,
             "scenarios": [
-              { "id": "existing-house", "label": "Buy an existing house", "outcome": "Nothing is created. The price goes up." },
-              { "id": "small-business", "label": "Fund a small business", "outcome": "10 jobs. Equipment. Real output." }
+              {
+                "id": "existing-house",
+                "label": "Buy an existing house",
+                "tone": "amber",
+                "points": ["Same house as yesterday", "0 jobs created", "Price goes up"]
+              },
+              {
+                "id": "small-business",
+                "label": "Fund a small business",
+                "tone": "green",
+                "points": ["10 jobs created", "New equipment", "Real output"]
+              }
             ]
           }
         },
@@ -208,9 +218,14 @@
           "text": "Big banks won't do it: processing a $50k loan costs the same effort as a $50M one. It takes many small local banks — where the manager knows the owners by name. Around two-thirds of jobs in advanced economies come from small businesses."
         },
         {
-          "type": "stat",
-          "value": "1978",
-          "label": "Deng visits Japan, then seeds thousands of small local banks — four decades of growth follow"
+          "type": "timeline",
+          "config": {
+            "events": [
+              { "year": "1978", "text": "Deng visits Japan — sees small local banks at work" },
+              { "year": "→", "text": "thousands of village and town banks seeded across China" },
+              { "year": "+40y", "text": "four decades of small-business-driven growth" }
+            ]
+          }
         }
       ],
       "source": "OECD SME employment share (60–70%); Deng narrative per Werner's analysis, cited in source video"

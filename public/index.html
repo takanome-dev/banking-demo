@@ -234,7 +234,7 @@
                   <!-- NOTE: no x-for inside <svg> — the HTML parser doesn't
                            give <template> a .content in foreign content, so
                            Alpine loops silently fail here. Elements are literal. -->
-                  <svg :viewBox="`0 0 ${W} ${H}`" class="chart__svg" role="img"
+                  <svg viewBox="0 0 720 340" class="chart__svg" role="img"
                        aria-label="Line chart: mortgage lending rises steeply from 1997 to 2011 while business lending stays nearly flat.">
                     <!-- y grid + labels -->
                     <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(0)"   :y2="y(0)"></line>
@@ -275,11 +275,98 @@
               </figure>
             </template>
 
-            <!-- Set-pieces: stubs until M4 -->
-            <template x-if="['flow','quiz','links'].includes(block.type)">
-              <div class="setpiece" :data-type="block.type">
-                <span class="setpiece__badge" x-text="`SET-PIECE // ${block.type}`"></span>
-                <p class="setpiece__note">Interactive lands here in a later milestone.</p>
+            <!-- Ch.6: route-the-credit flow comparison -->
+            <template x-if="block.type === 'flow'">
+              <div class="flow" x-data="flowDiagram(block.config)">
+                <p class="flow__source">
+                  <span class="flow__amount" x-text="fmt(amount)"></span>
+                  <span class="flow__of">of newly created credit — point it somewhere</span>
+                </p>
+                <div class="flow__choices" role="group" aria-label="Route the money">
+                  <template x-for="s in scenarios" :key="s.id">
+                    <button type="button" class="flow__choice" :data-tone="s.tone"
+                            :aria-pressed="route === s.id" @click="choose(s.id)">
+                      <span x-text="s.label"></span>
+                    </button>
+                  </template>
+                </div>
+                <div class="flow__panels">
+                  <template x-for="s in scenarios" :key="s.id + '-panel'">
+                    <div class="flow__panel" :data-tone="s.tone" :class="panelClass(s)" aria-live="polite">
+                      <h4 class="flow__ptitle" x-text="s.label"></h4>
+                      <ul class="flow__points">
+                        <template x-for="(p, i) in s.points" :key="i">
+                          <li x-show="route === s.id" x-transition.opacity.duration.400ms
+                              :style="`transition-delay: ${i * 200}ms`" x-text="p"></li>
+                        </template>
+                      </ul>
+                      <p class="flow__idle" x-show="route !== s.id"
+                         x-text="route === null ? 'awaiting your choice…' : 'not this time'"></p>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <!-- Ch.6: China timeline strip -->
+            <template x-if="block.type === 'timeline'">
+              <ol class="timeline" x-data="{ shown: false }" x-intersect.once.threshold.50="shown = true"
+                  :class="{ 'timeline--shown': shown }">
+                <template x-for="(ev, i) in block.config.events" :key="i">
+                  <li class="timeline__ev" :style="`transition-delay: ${i * 300}ms`">
+                    <span class="timeline__year" x-text="ev.year"></span>
+                    <span class="timeline__text" x-text="ev.text"></span>
+                  </li>
+                </template>
+              </ol>
+            </template>
+
+            <!-- Ch.7: recap quiz -->
+            <template x-if="block.type === 'quiz'">
+              <div class="quiz" x-data="quizCard(block.config)">
+                <p class="quiz__title">RECAP — THREE QUESTIONS</p>
+                <template x-for="(q, qi) in questions" :key="qi">
+                  <div class="quiz__card">
+                    <h4 class="quiz__q">
+                      <span class="quiz__qnum" x-text="'Q' + (qi + 1)"></span>
+                      <span x-text="q.q"></span>
+                    </h4>
+                    <div class="quiz__opts">
+                      <template x-for="(opt, oi) in q.options" :key="oi">
+                        <button type="button" class="quiz__opt" :class="optClass(qi, oi)"
+                                :disabled="picked[qi] !== undefined" @click="pick(qi, oi)">
+                          <span x-text="opt"></span>
+                          <span class="quiz__mark" x-show="picked[qi] !== undefined && oi === q.answer" aria-hidden="true">✓</span>
+                        </button>
+                      </template>
+                    </div>
+                    <p class="quiz__why" x-show="picked[qi] !== undefined" x-transition.opacity.duration.400ms x-text="q.why"></p>
+                  </div>
+                </template>
+                <div class="quiz__final" x-show="complete" x-transition.opacity.duration.600ms>
+                  <p class="quiz__score">
+                    <span class="quiz__frac" x-text="score + '/' + questions.length"></span>
+                    <span x-text="verdict()"></span>
+                  </p>
+                  <p class="quiz__ledger">YOUR TIME → STORED → <em>devalued?</em></p>
+                </div>
+              </div>
+            </template>
+
+            <!-- Ch.7: further reading -->
+            <template x-if="block.type === 'links'">
+              <div class="links">
+                <p class="links__title">GO DEEPER</p>
+                <ul class="links__list">
+                  <template x-for="item in block.config.items" :key="item.url">
+                    <li>
+                      <a class="links__a" :href="item.url" target="_blank" rel="noopener">
+                        <span x-text="item.label"></span>
+                        <span class="links__arrow" aria-hidden="true">↗</span>
+                      </a>
+                    </li>
+                  </template>
+                </ul>
               </div>
             </template>
 

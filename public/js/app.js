@@ -304,6 +304,60 @@ document.addEventListener('alpine:init', () => {
   });
 
   /* ----------------------------------------------------------
+     flowDiagram — Ch.6. Route the $1M: existing house vs. small
+     business. One click routes; clicking the other side reroutes.
+     ---------------------------------------------------------- */
+  Alpine.data('flowDiagram', (config = {}) => ({
+    amount: config.amount ?? 1000000,
+    scenarios: config.scenarios || [],
+    route: null,
+
+    fmt(n) { return '$' + n.toLocaleString('en-US'); },
+
+    choose(id) {
+      this.route = this.route === id ? null : id;
+    },
+
+    panelClass(s) {
+      if (this.route === null) return '';
+      return this.route === s.id ? 'flow__panel--active' : 'flow__panel--dim';
+    },
+  }));
+
+  /* ----------------------------------------------------------
+     quizCard — Ch.7 recap. Instant green/amber feedback with a
+     one-line explanation per question; keyboard-first (buttons).
+     ---------------------------------------------------------- */
+  Alpine.data('quizCard', (config = {}) => ({
+    questions: config.questions || [],
+    picked: {}, // question index -> chosen option index
+
+    get answered() { return Object.keys(this.picked).length; },
+    get complete() { return this.answered === this.questions.length; },
+    get score() {
+      return this.questions.reduce((s, q, i) => s + (this.picked[i] === q.answer ? 1 : 0), 0);
+    },
+
+    pick(qi, oi) {
+      if (this.picked[qi] === undefined) this.picked[qi] = oi;
+    },
+
+    optClass(qi, oi) {
+      if (this.picked[qi] === undefined) return '';
+      if (oi === this.questions[qi].answer) return 'quiz__opt--correct';
+      if (oi === this.picked[qi]) return 'quiz__opt--wrong';
+      return 'quiz__opt--dim';
+    },
+
+    verdict() {
+      const n = this.questions.length;
+      if (this.score === n) return '— you see the machine now.';
+      if (this.score >= n - 1) return '— solid. One detail to revisit.';
+      return '— worth a re-scroll. The machine will wait.';
+    },
+  }));
+
+  /* ----------------------------------------------------------
      mythcards — Ch.2. Textbook money-multiplier card gets stamped
      OUTDATED on entry and flips to the debunk on click.
      ---------------------------------------------------------- */

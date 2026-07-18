@@ -116,10 +116,15 @@ kbd {
   translate: 0 0;
 }
 
-/* Rail collapses to a slim dot strip on small screens. */
+/* Rail collapses to a slim dot strip on small screens, and yields
+   entirely to the top progress bar on phones (where it would
+   overlap the content). */
 @media (max-width: 900px) {
   .rail { left: 0.75rem; }
   .rail__label { display: none; }
+}
+@media (max-width: 640px) {
+  .rail { display: none; }
 }
 
 /* ============================================================
@@ -228,23 +233,6 @@ kbd {
   letter-spacing: 0.05em;
   color: var(--muted);
 }
-
-/* Set-piece stubs (M2–M4 will replace these with live components) */
-.setpiece {
-  max-width: var(--setpiece-w);
-  padding: 3rem 1.5rem;
-  background: var(--surface);
-  border: 1px dashed color-mix(in srgb, var(--muted) 40%, transparent);
-  border-radius: 8px;
-  text-align: center;
-}
-.setpiece__badge {
-  font-family: var(--mono);
-  font-size: 0.7rem;
-  letter-spacing: 0.2em;
-  color: var(--amber);
-}
-.setpiece__note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9rem; }
 
 /* ============================================================
    Ch.0 — Terminal (typewriter)
@@ -790,6 +778,255 @@ kbd {
 .chart__toggle[aria-pressed="true"] { border-color: var(--ink); color: var(--ink); }
 .chart__caption { margin: 0; color: var(--muted); font-size: 0.95rem; }
 .chart__caption strong { color: var(--amber); }
+
+/* ============================================================
+   Ch.6 — Flow comparison
+   ============================================================ */
+.flow { max-width: var(--setpiece-w); margin: 0 auto; text-align: center; }
+.flow__source { margin: 0 0 1.25rem; }
+.flow__amount {
+  display: block;
+  font-family: var(--mono);
+  font-size: clamp(1.8rem, 6vw, 2.6rem);
+  font-weight: 700;
+  color: var(--ink);
+  text-shadow: 0 0 14px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+.flow__of {
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.flow__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+.flow__choice {
+  font-family: var(--mono);
+  font-size: 0.95rem;
+  padding: 0.8rem 1.4rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: var(--hairline);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 200ms, color 200ms, box-shadow 200ms;
+}
+.flow__choice[data-tone="amber"]:hover, .flow__choice[data-tone="amber"][aria-pressed="true"] {
+  border-color: var(--amber); color: var(--amber);
+}
+.flow__choice[data-tone="green"]:hover, .flow__choice[data-tone="green"][aria-pressed="true"] {
+  border-color: var(--green); color: var(--green);
+}
+.flow__choice[aria-pressed="true"] {
+  box-shadow: 0 0 14px color-mix(in srgb, currentColor 25%, transparent);
+}
+.flow__panels {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  text-align: left;
+}
+@media (min-width: 700px) {
+  .flow__panels { grid-template-columns: 1fr 1fr; }
+}
+.flow__panel {
+  min-height: 190px;
+  padding: 1.25rem 1.4rem;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: 8px;
+  transition: opacity 400ms, border-color 400ms, box-shadow 400ms;
+}
+.flow__panel--active[data-tone="amber"] {
+  border-color: color-mix(in srgb, var(--amber) 55%, transparent);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--amber) 15%, transparent);
+}
+.flow__panel--active[data-tone="green"] {
+  border-color: color-mix(in srgb, var(--green) 55%, transparent);
+  box-shadow: 0 0 20px color-mix(in srgb, var(--green) 15%, transparent);
+}
+.flow__panel--dim { opacity: 0.35; }
+.flow__ptitle {
+  margin: 0 0 0.9rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  font-weight: 400;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.flow__panel[data-tone="amber"] .flow__ptitle { color: var(--amber); }
+.flow__panel[data-tone="green"] .flow__ptitle { color: var(--green); }
+.flow__points { margin: 0; padding-left: 1.2rem; display: grid; gap: 0.55rem; }
+.flow__points li { font-size: 0.95rem; }
+.flow__panel[data-tone="amber"] .flow__points li::marker { color: var(--amber); }
+.flow__panel[data-tone="green"] .flow__points li::marker { color: var(--green); }
+.flow__idle {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+
+/* ============================================================
+   Ch.6 — Timeline strip
+   ============================================================ */
+.timeline {
+  max-width: var(--setpiece-w);
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0;
+  border-top: var(--hairline);
+}
+@media (min-width: 700px) {
+  .timeline { grid-template-columns: repeat(3, 1fr); }
+}
+.timeline__ev {
+  position: relative;
+  padding: 1.1rem 1rem 1.2rem;
+  border-bottom: var(--hairline);
+  opacity: 0;
+  translate: 0 8px;
+  transition: opacity 500ms ease, translate 500ms ease;
+}
+.timeline__ev::before {
+  content: "";
+  position: absolute;
+  top: -5px;
+  left: 1rem;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid var(--muted);
+}
+.timeline--shown .timeline__ev { opacity: 1; translate: 0 0; }
+.timeline--shown .timeline__ev::before { border-color: var(--green); }
+.timeline__year {
+  display: block;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--green);
+  margin-bottom: 0.35rem;
+}
+.timeline__text { font-size: 0.88rem; color: var(--muted); }
+
+/* ============================================================
+   Ch.7 — Quiz
+   ============================================================ */
+.quiz { max-width: var(--setpiece-w); margin: 0 auto; }
+.quiz__title {
+  margin: 0 0 1rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+}
+.quiz__card {
+  padding: 1.25rem 1.4rem;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: 8px;
+}
+.quiz__card + .quiz__card { margin-top: 1rem; }
+.quiz__q { margin: 0 0 0.9rem; font-size: 1.05rem; display: flex; gap: 0.7rem; }
+.quiz__qnum { font-family: var(--mono); font-size: 0.8rem; color: var(--amber); padding-top: 0.2em; }
+.quiz__opts { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.quiz__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.88rem;
+  padding: 0.6rem 1rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: var(--hairline);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 200ms, color 200ms, opacity 200ms;
+}
+.quiz__opt:not(:disabled):hover { border-color: var(--green); color: var(--green); }
+.quiz__opt:disabled { cursor: default; }
+.quiz__opt--correct {
+  border-color: var(--green);
+  color: var(--green);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--green) 25%, transparent);
+}
+.quiz__opt--wrong {
+  border-color: var(--amber);
+  color: var(--amber);
+  text-decoration: line-through;
+}
+.quiz__opt--dim { opacity: 0.4; }
+.quiz__why {
+  margin: 0.9rem 0 0;
+  padding-top: 0.75rem;
+  border-top: var(--hairline);
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.quiz__final {
+  margin-top: 1.5rem;
+  padding: 1.5rem;
+  text-align: center;
+  background: color-mix(in srgb, var(--green) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--green) 40%, transparent);
+  border-radius: 8px;
+}
+.quiz__score { margin: 0; font-size: 1.05rem; }
+.quiz__frac {
+  font-family: var(--mono);
+  font-weight: 700;
+  color: var(--green);
+  text-shadow: var(--glow);
+}
+.quiz__ledger {
+  margin: 1rem 0 0;
+  font-family: var(--mono);
+  font-size: clamp(0.85rem, 3vw, 1.05rem);
+  letter-spacing: 0.1em;
+  color: var(--muted);
+}
+.quiz__ledger em { color: var(--amber); font-style: normal; }
+
+/* ============================================================
+   Ch.7 — Links
+   ============================================================ */
+.links { max-width: var(--setpiece-w); margin: 0 auto; }
+.links__title {
+  margin: 0 0 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+}
+.links__list { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.6rem; }
+.links__a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding: 0.8rem 1.1rem;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: 6px;
+  transition: border-color 200ms, color 200ms;
+}
+.links__a:hover { border-color: var(--green); color: var(--green); }
+.links__arrow { font-family: var(--mono); color: var(--muted); }
+.links__a:hover .links__arrow { color: var(--green); }
 
 /* ============================================================
    Colophon
