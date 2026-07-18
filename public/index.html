@@ -173,8 +173,110 @@
               </div>
             </template>
 
-            <!-- Set-pieces: stubs until M3–M4 -->
-            <template x-if="['taccount','comic','chart','flow','quiz','links'].includes(block.type)">
+            <!-- Ch.3–4: double-entry T-account simulator -->
+            <template x-if="block.type === 'taccount'">
+              <div class="tacct" x-data="tAccount(block.config)" :data-step="step" :data-mode="mode">
+                <div class="tacct__ledger">
+                  <p class="tacct__bank">FIRST DEMO BANK — BALANCE SHEET</p>
+                  <div class="tacct__cols">
+                    <div class="tacct__col" data-side="assets">
+                      <h3 class="tacct__side">ASSETS <span>what the bank owns</span></h3>
+                      <div class="tacct__entry tacct__entry--loan" x-show="step !== 'idle'" x-transition.duration.400ms>
+                        <span class="tacct__desc">Your loan contract</span>
+                        <span class="tacct__amt" x-text="'+' + fmt(principal)"></span>
+                      </div>
+                    </div>
+                    <div class="tacct__col" data-side="liabilities">
+                      <h3 class="tacct__side">LIABILITIES <span>what the bank owes</span></h3>
+                      <div class="tacct__entry tacct__entry--dep" x-show="step !== 'idle'" x-transition.duration.400ms>
+                        <span class="tacct__desc" x-text="depositLabel"></span>
+                        <span class="tacct__amt" x-text="'+' + fmt(principal)"></span>
+                      </div>
+                      <p class="tacct__moved" x-show="step === 'spent'" x-transition.opacity>→ the deposit moved to the seller’s bank</p>
+                    </div>
+                  </div>
+                  <div class="tacct__profit" x-show="mode === 'repay' && step === 'repaid'" x-transition.duration.600ms>
+                    <span class="tacct__desc">BANK KEEPS — interest (<span x-text="years"></span> yrs)</span>
+                    <span class="tacct__amt" x-text="'+' + fmt(interest)"></span>
+                  </div>
+                </div>
+                <div class="tacct__controls">
+                  <button type="button" class="tacct__btn" @click="prev()" :disabled="isFirst" aria-label="Previous step">◀</button>
+                  <button type="button" class="tacct__btn tacct__btn--primary" @click="action.act()" x-text="action.label"></button>
+                  <button type="button" class="tacct__btn" @click="next()" :disabled="isLast" aria-label="Next step">▶</button>
+                  <button type="button" class="tacct__btn" @click="play()" x-text="autoplay ? '❚❚ pause' : '▶▶ auto'"></button>
+                </div>
+                <p class="tacct__caption" aria-live="polite" x-text="caption"></p>
+              </div>
+            </template>
+
+            <!-- Ch.4: 4-panel mini-comic -->
+            <template x-if="block.type === 'comic'">
+              <div class="comic" x-data="{ panels: block.config.panels || [], shown: false }"
+                   x-intersect.once.threshold.40="shown = true">
+                <template x-for="(panel, i) in panels" :key="i">
+                  <div class="comic__panel" :class="{ 'comic__panel--shown': shown }" :style="`transition-delay: ${i * 250}ms`">
+                    <span class="comic__num" x-text="'0' + (i + 1)"></span>
+                    <p x-text="panel"></p>
+                  </div>
+                </template>
+              </div>
+            </template>
+
+            <!-- Ch.5: lending line chart -->
+            <template x-if="block.type === 'chart'">
+              <figure class="chart" x-data="lendingChart(block.config)" x-intersect.once.threshold.40="drawn = true">
+                <figcaption class="chart__title">
+                  <span>UK BANK LENDING <span x-text="from"></span>–<span x-text="to"></span></span>
+                  <span class="chart__unit">index: 1997 = 100 · illustrative, after NEF/BoE</span>
+                </figcaption>
+                <div class="chart__scroll">
+                  <!-- NOTE: no x-for inside <svg> — the HTML parser doesn't
+                           give <template> a .content in foreign content, so
+                           Alpine loops silently fail here. Elements are literal. -->
+                  <svg :viewBox="`0 0 ${W} ${H}`" class="chart__svg" role="img"
+                       aria-label="Line chart: mortgage lending rises steeply from 1997 to 2011 while business lending stays nearly flat.">
+                    <!-- y grid + labels -->
+                    <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(0)"   :y2="y(0)"></line>
+                    <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(100)" :y2="y(100)"></line>
+                    <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(200)" :y2="y(200)"></line>
+                    <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(300)" :y2="y(300)"></line>
+                    <text class="chart__tick" :x="L - 8" :y="y(0) + 4"   text-anchor="end">0</text>
+                    <text class="chart__tick" :x="L - 8" :y="y(100) + 4" text-anchor="end">100</text>
+                    <text class="chart__tick" :x="L - 8" :y="y(200) + 4" text-anchor="end">200</text>
+                    <text class="chart__tick" :x="L - 8" :y="y(300) + 4" text-anchor="end">300</text>
+                    <!-- x labels: from / mid / to -->
+                    <text class="chart__tick" :x="x(0)"     :y="H - 8" text-anchor="middle" x-text="from"></text>
+                    <text class="chart__tick" :x="x(n / 2)" :y="H - 8" text-anchor="middle" x-text="mid"></text>
+                    <text class="chart__tick" :x="x(n - 1)" :y="H - 8" text-anchor="middle" x-text="to"></text>
+                    <!-- series lines: mortgage (amber), business (green), prices (overlay) -->
+                    <path class="chart__line" data-tone="amber" :d="linePath(series[0].data)" pathLength="1000" fill="none"
+                          :style="`stroke-dashoffset: ${drawn ? 0 : 1000}`"></path>
+                    <path class="chart__line" data-tone="green" :d="linePath(series[1].data)" pathLength="1000" fill="none"
+                          :style="`stroke-dashoffset: ${drawn ? 0 : 1000}; transition-delay: 350ms`"></path>
+                    <path class="chart__line chart__line--prices" :d="linePath(prices.data)" pathLength="1000" fill="none"
+                          :style="`stroke-dashoffset: ${drawn && overlay ? 0 : 1000}`"></path>
+                    <!-- end-of-line labels -->
+                    <text class="chart__end" data-tone="amber" :x="W - R + 6" :y="y(series[0].data.at(-1)) + 4"
+                          x-text="`Mortgage ${series[0].data.at(-1)}`"></text>
+                    <text class="chart__end" data-tone="green" :x="W - R + 6" :y="y(series[1].data.at(-1)) + 4"
+                          x-text="`Business ${series[1].data.at(-1)}`"></text>
+                    <text class="chart__end chart__end--prices" x-show="overlay" :x="W - R + 6"
+                          :y="y(prices.data.at(-1)) - 8" x-text="`Prices ${prices.data.at(-1)}`"></text>
+                  </svg>
+                </div>
+                <div class="chart__footer">
+                  <button type="button" class="chart__toggle" @click="overlay = !overlay" :aria-pressed="overlay"
+                          x-text="overlay ? '− hide house prices' : '+ overlay house prices'"></button>
+                  <p class="chart__caption" x-show="drawn" x-transition.opacity.duration.800ms>
+                    Same houses + more money chasing them → <strong>prices up</strong>.
+                  </p>
+                </div>
+              </figure>
+            </template>
+
+            <!-- Set-pieces: stubs until M4 -->
+            <template x-if="['flow','quiz','links'].includes(block.type)">
               <div class="setpiece" :data-type="block.type">
                 <span class="setpiece__badge" x-text="`SET-PIECE // ${block.type}`"></span>
                 <p class="setpiece__note">Interactive lands here in a later milestone.</p>

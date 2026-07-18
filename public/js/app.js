@@ -183,6 +183,127 @@ document.addEventListener('alpine:init', () => {
   }));
 
   /* ----------------------------------------------------------
+     tAccount — Ch.3–4 centerpiece. A two-column ledger.
+     create mode: idle → approved → spent  (both sides grow at once)
+     repay  mode: approved → repaid        (both sides are deleted)
+     The user drives: action button, ◀ ▶ steppers, ▶▶ autoplay.
+     ---------------------------------------------------------- */
+  Alpine.data('tAccount', (config = {}) => ({
+    principal: config.principal ?? 10000,
+    interest: config.interest ?? 2000,
+    years: config.years ?? 5,
+    mode: config.mode || 'create',
+    step: config.mode === 'repay' ? 'approved' : 'idle',
+    autoplay: null,
+
+    fmt(n) { return '$' + n.toLocaleString('en-US'); },
+
+    get steps() {
+      return this.mode === 'repay' ? ['approved', 'repaid'] : ['idle', 'approved', 'spent'];
+    },
+    get isFirst() { return this.step === this.steps[0]; },
+    get isLast()  { return this.step === this.steps[this.steps.length - 1]; },
+
+    get depositLabel() {
+      return this.step === 'spent' ? 'Deposit — moved out' : 'Your deposit';
+    },
+
+    // The big contextual button for the current step.
+    get action() {
+      const go = () => this.next();
+      const replay = () => this.reset();
+      if (this.mode === 'repay') {
+        return this.step === 'repaid'
+          ? { label: 'Replay', act: replay }
+          : { label: 'Repay the loan', act: go };
+      }
+      return {
+        idle:     { label: `Approve ${this.fmt(this.principal)} loan`, act: go },
+        approved: { label: 'Spend it', act: go },
+        spent:    { label: 'Replay', act: replay },
+      }[this.step];
+    },
+
+    get caption() {
+      if (this.mode === 'repay') {
+        return this.step === 'repaid'
+          ? `Principal repaid: both entries are deleted — the money is gone. The bank keeps the ${this.fmt(this.interest)} interest.`
+          : 'Same ledger, five years later. The loan is still on the books.';
+      }
+      return {
+        idle: 'A blank ledger. Both columns start empty.',
+        approved: 'Both sides grow at the same time — new money appears. Nothing moved from anywhere.',
+        spent: 'You spend the deposit: it moves to the seller’s bank. Your loan stays on the books.',
+      }[this.step];
+    },
+
+    next() { if (!this.isLast) this.step = this.steps[this.steps.indexOf(this.step) + 1]; },
+    prev() { if (!this.isFirst) this.step = this.steps[this.steps.indexOf(this.step) - 1]; },
+    reset() { this.pause(); this.step = this.steps[0]; },
+
+    play() {
+      if (this.autoplay) { this.pause(); return; }
+      if (this.isLast) this.reset();
+      this.next();
+      this.autoplay = setInterval(() => {
+        if (this.isLast) { this.pause(); return; }
+        this.next();
+      }, 2400);
+    },
+    pause() { clearInterval(this.autoplay); this.autoplay = null; },
+  }));
+
+  /* ----------------------------------------------------------
+     lendingChart — Ch.5. Stylized SVG line chart, 1997→2011.
+     Lines draw on entry (stroke-dashoffset); house prices are an
+     optional overlay. Data is illustrative, indexed 1997 = 100.
+     ---------------------------------------------------------- */
+  Alpine.data('lendingChart', (config = {}) => {
+    const from = config.from ?? 1997;
+    const to = config.to ?? 2011;
+    const n = to - from + 1;
+    // Illustrative index values (1997 = 100), after NEF/BoE data.
+    const DATA = {
+      mortgage: [100, 112, 128, 145, 165, 185, 205, 225, 240, 255, 265, 270, 272, 275, 280],
+      business: [100, 102, 104, 105, 107, 108, 110, 111, 112, 113, 113, 112, 110, 109, 110],
+      prices:   [100, 108, 120, 135, 152, 170, 190, 210, 228, 240, 232, 225, 228, 235, 240],
+    };
+    const round = (v) => Math.round(v * 10) / 10;
+
+    return {
+      from, to, n,
+      mid: Math.round((from + to) / 2),
+      // SVG geometry; R is wide enough to hold the end-of-line labels.
+      W: 720, H: 340, L: 44, R: 150, T: 16, B: 30,
+      ymax: 300,
+      drawn: false,
+      overlay: false,
+      series: [
+        { id: 'mortgage', label: 'Mortgage', tone: 'amber', data: DATA.mortgage.slice(0, n) },
+        { id: 'business', label: 'Business', tone: 'green', data: DATA.business.slice(0, n) },
+      ],
+      prices: { label: 'Prices', data: DATA.prices.slice(0, n) },
+
+      x(i) { return this.L + (i * (this.W - this.L - this.R)) / (n - 1); },
+      y(v) { return this.T + (1 - v / this.ymax) * (this.H - this.T - this.B); },
+
+      // Smooth path through the points (quadratic via midpoints).
+      linePath(data) {
+        const pts = data.map((v, i) => [this.x(i), this.y(v)]);
+        if (pts.length < 2) return '';
+        let d = `M${round(pts[0][0])},${round(pts[0][1])}`;
+        for (let i = 1; i < pts.length - 1; i++) {
+          const [x0, y0] = pts[i];
+          const [x1, y1] = pts[i + 1];
+          d += ` Q${round(x0)},${round(y0)} ${round((x0 + x1) / 2)},${round((y0 + y1) / 2)}`;
+        }
+        const [lx, ly] = pts[pts.length - 1];
+        return d + ` L${round(lx)},${round(ly)}`;
+      },
+    };
+  });
+
+  /* ----------------------------------------------------------
      mythcards — Ch.2. Textbook money-multiplier card gets stamped
      OUTDATED on entry and flips to the debunk on click.
      ---------------------------------------------------------- */
