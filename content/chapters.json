@@ -1,0 +1,261 @@
+{
+  "chapters": [
+    {
+      "id": "the-hook",
+      "order": 0,
+      "kicker": "CHAPTER 00 // THE HOOK",
+      "title": "The Man Who Watched Money Being Born",
+      "lede": "In 2014, an economics professor walked into a small German bank and watched a loan get approved — with the books open.",
+      "blocks": [
+        {
+          "type": "typewriter",
+          "config": {
+            "lines": [
+              "$ germany, 2014. a small rural bank.",
+              "$ a professor asks: can I watch you approve a loan?",
+              "$ cameras on the ledger. €200,000. typed into existence.",
+              "> no vault. no pile of other people's savings.",
+              "> the deposit appeared the moment the loan was signed."
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Richard Werner became the first person in the history of economics to empirically document what happens when a bank approves a loan. The bank did not move money from anywhere. It created a new deposit — new money — by typing numbers into a ledger."
+        },
+        {
+          "type": "quote",
+          "text": "Whenever a bank makes a loan, it simultaneously creates a matching deposit in the borrower's bank account, thereby creating new money.",
+          "cite": "Bank of England, Quarterly Bulletin 2014 Q1"
+        },
+        {
+          "type": "paragraph",
+          "text": "The same year, the Bank of England confirmed it in print. This walkthrough shows you the machine Werner filmed — and what it means for your rent, your house, and your hours."
+        }
+      ],
+      "source": "Werner (2014), Int. Rev. of Financial Analysis; BoE Quarterly Bulletin 2014 Q1"
+    },
+    {
+      "id": "three-kinds",
+      "order": 1,
+      "kicker": "CHAPTER 01 // THREE KINDS OF MONEY",
+      "title": "Three Kinds of Money",
+      "lede": "Only one of them is the money you use — and it's not issued by any government.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Central-bank reserves move between banks only — you'll never touch them. Cash is the coins and notes in your pocket. And then there's the money in your bank account: commercial-bank money, created by private banks."
+        },
+        {
+          "type": "ratioBar",
+          "config": {
+            "segments": [
+              { "label": "Cash", "pct": 3, "note": "Coins & notes, issued by the state" },
+              { "label": "Bank money", "pct": 97, "note": "Numbers in accounts, created by private banks when they lend" }
+            ]
+          }
+        },
+        {
+          "type": "stat",
+          "value": "97%",
+          "label": "of money in UK-style banking systems is created by private banks"
+        },
+        {
+          "type": "poll",
+          "config": {
+            "question": "Who do you think creates most of the money?",
+            "options": ["The government", "The central bank", "Commercial banks"],
+            "reveal": "84% of ~1,000 people surveyed picked government or central bank. The answer is commercial banks."
+          }
+        }
+      ],
+      "source": "Where Does Money Come From? (NEF, 2011); survey cited in source video"
+    },
+    {
+      "id": "the-myth",
+      "order": 2,
+      "kicker": "CHAPTER 02 // THE MYTH",
+      "title": "The Fractional-Reserve Story",
+      "lede": "The textbook says banks lend out your deposits and keep a fraction in reserve. One number gives the game away.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "The familiar story: you deposit $1,000, the bank keeps $100 in reserve and lends out $900. That bank keeps 10% and lends the rest, and so on — your deposit 'multiplies' through the system."
+        },
+        {
+          "type": "mythcards",
+          "config": {
+            "myth": "Deposits in → keep 10% → lend the 90%. Savers fund borrowers.",
+            "reality": "The loan comes first. The deposit is created with it. Reserves follow later, if at all."
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "If banks truly needed your deposits to make loans, they'd compete hard for them — paying 10–15% interest to get their hands on your savings. What does your bank actually pay you? Roughly zero. They don't need your money."
+        }
+      ],
+      "source": "BoE Quarterly Bulletin 2014 Q1; source video"
+    },
+    {
+      "id": "the-machine",
+      "order": 3,
+      "kicker": "CHAPTER 03 // THE MACHINE",
+      "title": "The Machine",
+      "lede": "Banks don't lend reserves. They don't lend other people's savings. They type the loan into existence.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "A bank's balance sheet has two columns. When it approves your loan, both columns grow at the same time: your loan contract is a new asset for the bank, and the deposit it types into your account is a new liability."
+        },
+        {
+          "type": "taccount",
+          "config": { "mode": "create", "principal": 10000, "interest": 2000, "years": 5 }
+        },
+        {
+          "type": "stat",
+          "value": "0%",
+          "label": "the legal reserve requirement in most Western countries (US since March 2020)"
+        },
+        {
+          "type": "quote",
+          "text": "At that moment, new money is created.",
+          "cite": "Bank of England, Money creation in the modern economy, 2014"
+        }
+      ],
+      "source": "BoE Quarterly Bulletin 2014 Q1"
+    },
+    {
+      "id": "the-delete-key",
+      "order": 4,
+      "kicker": "CHAPTER 04 // THE DELETE KEY",
+      "title": "Repayment Destroys Money",
+      "lede": "The same keyboard that made the money deletes it.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Every repayment of principal shrinks the bank's balance sheet — the deposit-money vanishes just as it appeared. What the bank keeps is the interest: about $2,000 on a $10,000 loan over five years."
+        },
+        {
+          "type": "taccount",
+          "config": { "mode": "repay", "principal": 10000, "interest": 2000, "years": 5 }
+        },
+        {
+          "type": "comic",
+          "config": {
+            "panels": [
+              "You sign a paper for an imaginary car.",
+              "The car 'exists' — you drive it for 5 years.",
+              "You pay very real rent on it every month.",
+              "You return it. The car vanishes. The rent was real."
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Banks don't just create money. They also destroy it."
+        }
+      ],
+      "source": "BoE Quarterly Bulletin 2014 Q1; analogy per source video"
+    },
+    {
+      "id": "money-flows",
+      "order": 5,
+      "kicker": "CHAPTER 05 // MONEY FLOWS",
+      "title": "Where the Money Flows",
+      "lede": "The only real limit on creation is who banks choose to lend to. That choice quietly rewrote your life.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "Lending to a business is far riskier for a bank than lending against a house. So new money floods into property — not into factories, tools, or jobs."
+        },
+        {
+          "type": "chart",
+          "config": { "series": ["mortgage", "business"], "from": 1997, "to": 2011, "overlay": "house-prices" }
+        },
+        {
+          "type": "paragraph",
+          "text": "Same houses, more money chasing them: prices rise. Your parents bought at 24. You're 30 and renting. The rules changed and nobody told you."
+        }
+      ],
+      "source": "Chart illustrative, after NEF/BoE data in Where Does Money Come From?"
+    },
+    {
+      "id": "the-fix",
+      "order": 6,
+      "kicker": "CHAPTER 06 // THE FIX",
+      "title": "Point the Firehose",
+      "lede": "Same machine, different direction — completely different economy.",
+      "blocks": [
+        {
+          "type": "flow",
+          "config": {
+            "amount": 1000000,
+            "scenarios": [
+              { "id": "existing-house", "label": "Buy an existing house", "outcome": "Nothing is created. The price goes up." },
+              { "id": "small-business", "label": "Fund a small business", "outcome": "10 jobs. Equipment. Real output." }
+            ]
+          }
+        },
+        {
+          "type": "paragraph",
+          "text": "Big banks won't do it: processing a $50k loan costs the same effort as a $50M one. It takes many small local banks — where the manager knows the owners by name. Around two-thirds of jobs in advanced economies come from small businesses."
+        },
+        {
+          "type": "stat",
+          "value": "1978",
+          "label": "Deng visits Japan, then seeds thousands of small local banks — four decades of growth follow"
+        }
+      ],
+      "source": "OECD SME employment share (60–70%); Deng narrative per Werner's analysis, cited in source video"
+    },
+    {
+      "id": "the-takeaway",
+      "order": 7,
+      "kicker": "CHAPTER 07 // THE TAKEAWAY",
+      "title": "Money Is Stored Time",
+      "lede": "You sell hours of your life for money. Money is your time, stored in a computer.",
+      "blocks": [
+        {
+          "type": "paragraph",
+          "text": "When new money is created to push prices up, the hours you already worked are quietly devalued. We cannot change a system we don't understand — and now you understand it."
+        },
+        {
+          "type": "quiz",
+          "config": {
+            "questions": [
+              {
+                "q": "Who creates most of the money?",
+                "options": ["The government", "Commercial banks", "The central bank"],
+                "answer": 1,
+                "why": "Around 97% of money is commercial-bank money, created when banks lend."
+              },
+              {
+                "q": "What happens to the principal when a loan is repaid?",
+                "options": ["It goes to the central bank", "It is destroyed", "It funds the next loan"],
+                "answer": 1,
+                "why": "Repayment shrinks the balance sheet — the money vanishes. The bank keeps the interest."
+              },
+              {
+                "q": "Where did most new money flow in the UK between 1997 and 2011?",
+                "options": ["Small business", "Manufacturing", "Property"],
+                "answer": 2,
+                "why": "Mortgage lending exploded while business lending stayed nearly flat — and house prices followed the money."
+              }
+            ]
+          }
+        },
+        {
+          "type": "links",
+          "config": {
+            "items": [
+              { "label": "Where Does Money Come From? (NEF book)", "url": "https://neweconomics.org/2011/10/where-does-money-come-from" },
+              { "label": "BoE: Money creation in the modern economy (2014)", "url": "https://www.bankofengland.co.uk/quarterly-bulletin/2014/q1/money-creation-in-the-modern-economy" },
+              { "label": "Source video: LITTLE BIT BETTER (2026)", "url": "https://www.youtube.com/watch?v=yon5fqz6-v8" }
+            ]
+          }
+        }
+      ],
+      "source": "Source video; further reading linked"
+    }
+  ]
+}

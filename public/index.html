@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>How Banking Really Works — An Interactive Walkthrough</title>
+  <meta name="description" content="A 10-minute interactive scroll through how money is actually created: banks create deposits when they lend, destroy them on repayment, and steer the economy by where credit flows.">
+  <link rel="stylesheet" href="/static/css/app.css">
+</head>
+<body x-data x-cloak>
+
+  <!-- Top scroll-progress bar -->
+  <div class="progress-bar" role="progressbar" aria-label="Reading progress"
+       :aria-valuenow="Math.round($store.app.progress * 100)" aria-valuemin="0" aria-valuemax="100">
+    <div class="progress-bar__fill" :style="`width: ${$store.app.progress * 100}%`"></div>
+  </div>
+
+  <!-- Progress rail: chapter dots + labels -->
+  <nav class="rail" aria-label="Chapters" x-data="progressRail">
+    <ol class="rail__list">
+      <template x-for="(chapter, i) in $store.app.chapters" :key="chapter.id">
+        <li class="rail__item" :class="{ 'rail__item--active': $store.app.active === chapter.id }">
+          <a class="rail__link" :href="`#${chapter.id}`" @click.prevent="go(chapter.id)">
+            <span class="rail__dot" aria-hidden="true"></span>
+            <span class="rail__label" x-text="chapter.kicker"></span>
+          </a>
+        </li>
+      </template>
+    </ol>
+  </nav>
+
+  <main id="top">
+    <!-- Hero -->
+    <header class="hero">
+      <p class="hero__kicker">AN INTERACTIVE WALKTHROUGH</p>
+      <h1 class="hero__title">How Banking<br>Really Works</h1>
+      <p class="hero__lede">
+        Banks don't lend out your savings. They create money with a keyboard,
+        delete it when loans are repaid, and decide where it flows.
+        Ten minutes, and you'll never see your bank statement the same way.
+      </p>
+      <p class="hero__hint" aria-hidden="true">↓ scroll — or press <kbd>j</kbd></p>
+    </header>
+
+    <!-- Chapters, rendered from /api/chapters -->
+    <template x-if="$store.app.error">
+      <p class="error" role="alert">Couldn't load the walkthrough content. Is the server running?</p>
+    </template>
+
+    <template x-for="chapter in $store.app.chapters" :key="chapter.id">
+      <section class="chapter" :id="chapter.id"
+               x-intersect:enter.threshold.40="$store.app.active = chapter.id">
+        <p class="chapter__kicker" x-text="chapter.kicker"></p>
+        <h2 class="chapter__title" x-text="chapter.title"></h2>
+        <p class="chapter__lede" x-text="chapter.lede"></p>
+
+        <template x-for="(block, i) in chapter.blocks" :key="i">
+          <div class="block" x-intersect.once.threshold.25="$el.classList.add('is-revealed')">
+
+            <!-- Copy blocks (final) -->
+            <template x-if="block.type === 'paragraph'">
+              <p class="prose" x-text="block.text"></p>
+            </template>
+
+            <template x-if="block.type === 'stat'">
+              <figure class="stat">
+                <figcaption class="stat__value" x-text="block.value"></figcaption>
+                <p class="stat__label" x-text="block.label"></p>
+              </figure>
+            </template>
+
+            <template x-if="block.type === 'quote'">
+              <blockquote class="quote">
+                <p class="quote__text" x-text="`“${block.text}”`"></p>
+                <cite class="quote__cite" x-text="block.cite"></cite>
+              </blockquote>
+            </template>
+
+            <!-- Set-pieces: stubs until M2–M4 -->
+            <template x-if="['typewriter','ratioBar','poll','mythcards','taccount','comic','chart','flow','quiz','links'].includes(block.type)">
+              <div class="setpiece" :data-type="block.type">
+                <span class="setpiece__badge" x-text="`SET-PIECE // ${block.type}`"></span>
+                <p class="setpiece__note">Interactive lands here in a later milestone.</p>
+              </div>
+            </template>
+
+          </div>
+        </template>
+
+        <p class="chapter__source">SOURCE&nbsp;<span x-text="chapter.source"></span></p>
+      </section>
+    </template>
+
+    <footer class="colophon">
+      <p>Built with Go (stdlib) + Alpine.js. No tracking, no accounts.</p>
+      <p>Based on “If you Don't Understand CREDIT, You Don't Understand Money” — LITTLE BIT BETTER.</p>
+    </footer>
+  </main>
+
+  <script src="/static/js/app.js" defer></script>
+  <script src="/static/js/vendor/alpine-intersect.min.js" defer></script>
+  <script src="/static/js/vendor/alpine.min.js" defer></script>
+</body>
+</html>

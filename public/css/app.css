@@ -1,0 +1,271 @@
+/* ============================================================
+   DARK LEDGER — design tokens
+   ============================================================ */
+:root {
+  --bg:      #0A0E0D;
+  --surface: #111715;
+  --ink:     #E8EDE9;
+  --muted:   #8FA39A;
+  --green:   #3DDC84;
+  --amber:   #F5B942;
+  --red:     #E5594C;
+
+  --hairline: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
+  --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --measure: 68ch;
+  --setpiece-w: 960px;
+  --glow: 0 0 12px color-mix(in srgb, var(--green) 55%, transparent);
+}
+
+/* ============================================================
+   Base
+   ============================================================ */
+*, *::before, *::after { box-sizing: border-box; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--sans);
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+[x-cloak] { display: none !important; }
+
+kbd {
+  font-family: var(--mono);
+  font-size: 0.85em;
+  border: var(--hairline);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  padding: 0.05em 0.45em;
+  color: var(--green);
+}
+
+:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+/* ============================================================
+   Top progress bar — 2px phosphor line
+   ============================================================ */
+.progress-bar {
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: color-mix(in srgb, var(--muted) 15%, transparent);
+  z-index: 50;
+}
+.progress-bar__fill {
+  height: 100%;
+  width: 0;
+  background: var(--green);
+  box-shadow: var(--glow);
+}
+
+/* ============================================================
+   Progress rail — left on desktop, condensed on mobile
+   ============================================================ */
+.rail {
+  position: fixed;
+  left: 1.5rem;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 40;
+}
+.rail__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.9rem; }
+.rail__link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  color: var(--muted);
+}
+.rail__dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1px solid var(--muted);
+  transition: background 200ms, box-shadow 200ms, border-color 200ms;
+}
+.rail__item--active .rail__dot {
+  background: var(--green);
+  border-color: var(--green);
+  box-shadow: var(--glow);
+}
+.rail__label {
+  font-family: var(--mono);
+  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  opacity: 0;
+  translate: -4px 0;
+  transition: opacity 200ms, translate 200ms;
+  white-space: nowrap;
+}
+.rail__item--active .rail__label,
+.rail__link:hover .rail__label,
+.rail__link:focus-visible .rail__label {
+  opacity: 1;
+  translate: 0 0;
+}
+
+/* Rail collapses to a slim dot strip on small screens. */
+@media (max-width: 900px) {
+  .rail { left: 0.75rem; }
+  .rail__label { display: none; }
+}
+
+/* ============================================================
+   Hero
+   ============================================================ */
+.hero {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+  padding: 4rem 1.5rem;
+  position: relative;
+  /* subtle scanlines */
+  background-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--green) 2.5%, transparent) 3px 4px
+  );
+}
+.hero__kicker {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.35em;
+  color: var(--green);
+}
+.hero__title {
+  font-size: clamp(2.5rem, 8vw, 5rem);
+  line-height: 1.05;
+  margin: 0.5em 0;
+  font-weight: 800;
+}
+.hero__lede { max-width: 52ch; margin: 0 auto; color: var(--muted); }
+.hero__hint {
+  margin-top: 4rem;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* ============================================================
+   Chapters
+   ============================================================ */
+.chapter {
+  min-height: 110vh;               /* room for the story to breathe */
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 18vh 1.5rem 12vh;
+  border-top: var(--hairline);     /* ledger rule between chapters */
+}
+.chapter__kicker {
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  letter-spacing: 0.25em;
+  color: var(--amber);
+}
+.chapter__title {
+  font-size: clamp(1.8rem, 4.5vw, 2.75rem);
+  line-height: 1.15;
+  margin: 0.35em 0 0.4em;
+}
+.chapter__lede {
+  font-size: 1.2rem;
+  color: var(--muted);
+  margin-top: 0;
+}
+.chapter__source {
+  margin-top: 4rem;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  color: color-mix(in srgb, var(--muted) 70%, transparent);
+}
+.chapter__source span { color: var(--muted); }
+
+/* ============================================================
+   Blocks — reveal on scroll
+   ============================================================ */
+.block {
+  margin: 2.5rem 0;
+  opacity: 0;
+  translate: 0 14px;
+  transition: opacity 500ms ease, translate 500ms ease;
+}
+.block.is-revealed { opacity: 1; translate: 0 0; }
+
+.prose { max-width: var(--measure); }
+
+/* Stat callout */
+.stat { margin: 0; padding: 1.25rem 1.5rem; background: var(--surface); border: var(--hairline); border-radius: 6px; }
+.stat__value {
+  font-family: var(--mono);
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: var(--green);
+  text-shadow: var(--glow);
+}
+.stat__label { margin: 0.25rem 0 0; color: var(--muted); font-size: 0.95rem; }
+
+/* Pull quote */
+.quote { margin: 0; padding-left: 1.25rem; border-left: 2px solid var(--green); }
+.quote__text { font-size: 1.15rem; margin: 0 0 0.5rem; }
+.quote__cite {
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+/* Set-piece stubs (M2–M4 will replace these with live components) */
+.setpiece {
+  max-width: var(--setpiece-w);
+  padding: 3rem 1.5rem;
+  background: var(--surface);
+  border: 1px dashed color-mix(in srgb, var(--muted) 40%, transparent);
+  border-radius: 8px;
+  text-align: center;
+}
+.setpiece__badge {
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  color: var(--amber);
+}
+.setpiece__note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9rem; }
+
+/* ============================================================
+   Colophon
+   ============================================================ */
+.colophon {
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: 4rem 1.5rem 6rem;
+  border-top: var(--hairline);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+/* ============================================================
+   Reduced motion — every animation becomes an instant change
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+  .block { opacity: 1; translate: none; }
+}
