@@ -247,6 +247,307 @@ kbd {
 .setpiece__note { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9rem; }
 
 /* ============================================================
+   Ch.0 — Terminal (typewriter)
+   ============================================================ */
+.terminal {
+  max-width: var(--setpiece-w);
+  margin: 0 auto;
+  background: color-mix(in srgb, var(--surface) 80%, black);
+  border: var(--hairline);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
+}
+.terminal__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0.6rem 0.9rem;
+  border-bottom: var(--hairline);
+}
+.terminal__dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.terminal__title {
+  margin-left: auto;
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.terminal__body {
+  padding: 1.25rem 1.5rem 1.5rem;
+  font-family: var(--mono);
+  font-size: clamp(0.8rem, 2.4vw, 0.95rem);
+  line-height: 1.8;
+  min-height: 12em;               /* stable height while typing */
+  text-align: left;
+}
+.terminal__line { margin: 0; }
+.terminal__line--cmd { color: var(--ink); }
+.terminal__line--out {
+  color: var(--green);
+  text-shadow: 0 0 8px color-mix(in srgb, var(--green) 45%, transparent);
+}
+.terminal__cursor {
+  color: var(--green);
+  animation: blink 1s steps(1) infinite;
+}
+.terminal__skip {
+  margin: 1em 0 0;
+  text-align: right;
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  color: color-mix(in srgb, var(--muted) 60%, transparent);
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* ============================================================
+   Ch.1 — Ratio bar
+   ============================================================ */
+.ratio { max-width: var(--setpiece-w); margin: 0 auto; }
+.ratio__bar {
+  display: flex;
+  height: clamp(56px, 9vw, 80px);
+  border: var(--hairline);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.ratio__seg {
+  border: 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--mono);
+  font-size: clamp(0.9rem, 3vw, 1.4rem);
+  font-weight: 700;
+  cursor: pointer;
+  overflow: hidden;
+  white-space: nowrap;
+  transition: width 1.1s cubic-bezier(0.22, 0.9, 0.24, 1);
+}
+.ratio__seg + .ratio__seg { border-left: 1px solid var(--bg); }
+.ratio__seg[data-tone="amber"] {
+  background: color-mix(in srgb, var(--amber) 14%, var(--surface));
+  color: var(--amber);
+}
+.ratio__seg[data-tone="green"] {
+  background: color-mix(in srgb, var(--green) 13%, var(--surface));
+  color: var(--green);
+  text-shadow: var(--glow);
+}
+.ratio__seg:hover, .ratio__seg:focus-visible {
+  filter: brightness(1.35);
+}
+.ratio__note {
+  margin: 0.9rem 0 0;
+  font-size: 0.95rem;
+  color: var(--ink);
+  min-height: 1.6em;
+  transition: color 200ms;
+}
+.ratio__note--idle {
+  color: color-mix(in srgb, var(--muted) 65%, transparent);
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+}
+
+.ratio__pct {
+  font-family: var(--mono);
+  font-size: clamp(0.9rem, 2.5vw, 1.2rem);
+  font-weight: 700;
+  text-shadow: var(--glow);
+}
+.ratio__legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  margin-top: 1rem;
+  justify-content: center;
+}
+.ratio__legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-family: var(--mono);
+  font-size: 0.85rem;
+  color: var(--ink);
+  cursor: pointer;
+  transition: opacity 200ms;
+}
+.ratio__legend-item:hover, .ratio__legend-item:focus-visible { opacity: 0.8; }
+.ratio__legend-item[data-tone="amber"] .ratio__dot { background: var(--amber); }
+.ratio__legend-item[data-tone="green"] .ratio__dot { background: var(--green); }
+.ratio__legend-item .ratio__dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  display: inline-block;
+}
+
+/* ============================================================
+   Ch.1 — Poll
+   ============================================================ */
+.poll {
+  max-width: var(--setpiece-w);
+  margin: 0 auto;
+  padding: 1.5rem;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: 8px;
+}
+.poll__q {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0 0 1rem;
+  line-height: 1.3;
+}
+.poll__opts { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+.poll__opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font: inherit;
+  font-family: var(--mono);
+  font-size: 0.9rem;
+  padding: 0.65rem 1.1rem;
+  background: var(--bg);
+  color: var(--ink);
+  border: var(--hairline);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 200ms, color 200ms, opacity 200ms;
+}
+.poll__opt:not(:disabled):hover { border-color: var(--green); color: var(--green); }
+.poll__opt--correct {
+  border-color: var(--green);
+  color: var(--green);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--green) 25%, transparent);
+}
+.poll__opt--wrong {
+  border-color: var(--amber);
+  color: var(--amber);
+  text-decoration: line-through;
+}
+.poll__opt--dim { opacity: 0.4; }
+.poll__opt:disabled { cursor: default; }
+.poll__mark { font-weight: 700; }
+.poll__reveal {
+  margin: 1.25rem 0 0;
+  padding-top: 1rem;
+  border-top: var(--hairline);
+  color: var(--amber);
+  font-size: 0.95rem;
+}
+
+/* ============================================================
+   Ch.2 — Myth flip cards
+   ============================================================ */
+.myth {
+  max-width: var(--setpiece-w);
+  margin: 0 auto;
+  display: grid;
+  gap: 1.25rem;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 760px) {
+  .myth { grid-template-columns: 3fr 2fr; }
+}
+.myth__flip {
+  position: relative;
+  min-height: 300px;
+  perspective: 1200px;
+}
+.myth__face {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 1.5rem;
+  font: inherit;
+  text-align: left;
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: 8px;
+  cursor: pointer;
+  backface-visibility: hidden;
+  transition: transform 600ms cubic-bezier(0.3, 0.7, 0.3, 1);
+}
+.myth__face--back {
+  transform: rotateY(180deg);
+  border-color: color-mix(in srgb, var(--green) 45%, transparent);
+}
+.myth__flip--flipped .myth__face--front { transform: rotateY(-180deg); }
+.myth__flip--flipped .myth__face--back  { transform: rotateY(0); }
+.myth__tag {
+  font-family: var(--mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.2em;
+  color: var(--muted);
+}
+.myth__tag--green { color: var(--green); }
+.myth__steps {
+  margin: 0;
+  padding-left: 1.4rem;
+  display: grid;
+  gap: 0.55rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+.myth__stamp {
+  position: absolute;
+  top: 50%; left: 50%;
+  translate: -50% -50%;
+  rotate: -12deg;
+  font-family: var(--mono);
+  font-size: clamp(1.6rem, 5vw, 2.4rem);
+  font-weight: 800;
+  letter-spacing: 0.25em;
+  color: var(--red);
+  border: 3px solid var(--red);
+  border-radius: 6px;
+  padding: 0.1em 0.4em;
+  opacity: 0;
+  pointer-events: none;
+}
+.myth--stamped .myth__stamp { animation: stamp 350ms cubic-bezier(0.2, 1.4, 0.4, 1) 600ms forwards; }
+@keyframes stamp {
+  0%   { opacity: 0; scale: 2.2; }
+  100% { opacity: 1; scale: 1; }
+}
+.myth--stamped .myth__steps { opacity: 0.35; transition: opacity 400ms 900ms; }
+.myth__hint {
+  margin-top: auto;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.1em;
+  color: color-mix(in srgb, var(--muted) 65%, transparent);
+}
+.myth__debunk { font-size: 1.05rem; margin: 0; }
+.myth__truth {
+  padding: 1.5rem;
+  background: color-mix(in srgb, var(--green) 6%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--green) 40%, transparent);
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+.myth__reality {
+  margin: 0;
+  font-size: 1.15rem;
+  line-height: 1.5;
+  color: var(--green);
+  text-shadow: 0 0 10px color-mix(in srgb, var(--green) 30%, transparent);
+}
+
+/* ============================================================
    Colophon
    ============================================================ */
 .colophon {

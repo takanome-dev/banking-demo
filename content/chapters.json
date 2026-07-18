@@ -50,8 +50,8 @@
           "type": "ratioBar",
           "config": {
             "segments": [
-              { "label": "Cash", "pct": 3, "note": "Coins & notes, issued by the state" },
-              { "label": "Bank money", "pct": 97, "note": "Numbers in accounts, created by private banks when they lend" }
+              { "label": "Cash", "pct": 3, "tone": "amber", "note": "Coins & notes — issued by the state, a rounding error of the money supply" },
+              { "label": "Bank money", "pct": 97, "tone": "green", "note": "Numbers in bank accounts — created by private banks when they lend" }
             ]
           }
         },
@@ -63,9 +63,10 @@
         {
           "type": "poll",
           "config": {
-            "question": "Who do you think creates most of the money?",
+            "question": "Who creates most of the money?",
             "options": ["The government", "The central bank", "Commercial banks"],
-            "reveal": "84% of ~1,000 people surveyed picked government or central bank. The answer is commercial banks."
+            "answer": 2,
+            "reveal": "84% of ~1,000 people surveyed picked government or central bank. In reality, commercial banks create ~97% of money when they lend."
           }
         }
       ],
@@ -85,8 +86,14 @@
         {
           "type": "mythcards",
           "config": {
-            "myth": "Deposits in → keep 10% → lend the 90%. Savers fund borrowers.",
-            "reality": "The loan comes first. The deposit is created with it. Reserves follow later, if at all."
+            "steps": [
+              "You deposit $1,000 at the bank",
+              "The bank keeps $100 'in reserve'",
+              "It lends out your $900 to someone else",
+              "That $900 gets deposited, 90% lent again — money 'multiplies'"
+            ],
+            "debunk": "The loan comes first. The deposit is created with it. Your savings were never touched.",
+            "reality": "Banks create deposits by lending. Reserves follow later — if at all."
           }
         },
         {
