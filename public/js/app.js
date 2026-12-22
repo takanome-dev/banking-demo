@@ -12,40 +12,63 @@ document.addEventListener('alpine:init', () => {
      active:   id of the chapter currently in view (drives rail)
      progress: 0..1 scroll fraction (drives the top bar)
      ---------------------------------------------------------- */
+  const STORAGE_KEY = 'banking-demo-missions-v1';
+
   Alpine.store('app', {
     chapters: [],
+    ui: {},
     active: '',
     progress: 0,
     error: false,
+    completed: {},
+    loan: BankingModel.initialLoanState(),
+    predictions: {},
+    quiz: {},
+
+    get activeIndex() {
+      return this.chapters.findIndex((c) => c.id === this.active);
+    },
+
+    get masteredCount() {
+      const known = new Set(this.chapters.map((c) => c.id));
+      return Object.keys(this.completed)
+        .filter((id) => known.has(id) && this.completed[id] === true).length;
+    },
 
     async init() {
-      // Fetch the chapter copy once; the whole page renders from it.
-      // Fall back to a static copy so the site also works on any static host.
       try {
         let res = await fetch('/api/chapters');
         if (!res.ok) res = await fetch('./content/chapters.json');
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         this.chapters = data.chapters.slice().sort((a, b) => a.order - b.order);
-
-        // Deep links: sections only exist after this fetch, so the
-        // browser's own anchor jump has already failed — redo it now.
-        if (location.hash) {
-          Alpine.nextTick(() => {
-            document.getElementById(location.hash.slice(1))
-              ?.scrollIntoView({ behavior: 'instant' });
-          });
-        }
+        this.ui = data.ui || {};
       } catch (err) {
         console.error('failed to load chapters:', err);
         this.error = true;
       }
 
-      // Top progress bar: recompute scroll fraction on scroll (rAF-throttled).
+      this.restoreProgress();
+      this.validateRestoredEntries();
+
+      if (location.hash) {
+        Alpine.nextTick(() => {
+          const target = document.getElementById(location.hash.slice(1));
+          if (target) this.jumpInstant(target);
+        });
+      }
+
       let ticking = false;
       const update = () => {
         const max = document.documentElement.scrollHeight - window.innerHeight;
         this.progress = max > 0 ? Math.min(1, window.scrollY / max) : 1;
+        const line = window.innerHeight * 0.3;
+        let current = '';
+        for (const el of document.querySelectorAll('.chapter')) {
+          if (el.getBoundingClientRect().top <= line) current = el.id;
+          else break;
+        }
+        this.active = current;
         ticking = false;
       };
       window.addEventListener('scroll', () => {
@@ -53,36 +76,275 @@ document.addEventListener('alpine:init', () => {
       }, { passive: true });
       update();
 
-      // Keyboard navigation: j/k or arrows move between chapters.
+      // Only j/k jump chapters; arrow keys keep native scroll and widget behavior.
       window.addEventListener('keydown', (e) => {
-        if (e.target.matches('input, textarea, select')) return;
-        const next = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 }[e.key];
-        if (next === undefined) return;
+        if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+        if (e.target instanceof Element &&
+            e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+        if (e.key !== 'j' && e.key !== 'k') return;
         e.preventDefault();
-        this.step(next);
+        this.step(e.key === 'j' ? 1 : -1);
       });
     },
 
-    // Index of the active chapter in the sorted list (-1 before any activates).
-    get activeIndex() {
-      return this.chapters.findIndex((c) => c.id === this.active);
+    reducedMotion() {
+      return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     },
 
-    // Jump `delta` chapters forward/back from the current position.
+    jumpInstant(el) {
+      const root = document.documentElement;
+      const previous = root.style.scrollBehavior;
+      root.style.scrollBehavior = 'auto';
+      el.scrollIntoView({ block: 'start' });
+      root.style.scrollBehavior = previous;
+    },
+
+    saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          version: 1,
+          completed: this.completed,
+          loan: this.loan,
+          predictions: this.predictions,
+          quiz: this.quiz,
+        }));
+      } catch (_) {
+        // Storage can be unavailable or full; in-memory play still works.
+      }
+    },
+
+    restoreProgress() {
+      let raw = null;
+      try {
+        const text = localStorage.getItem(STORAGE_KEY);
+        if (!text) return;
+        raw = JSON.parse(text);
+      } catch (_) {
+        try { localStorage.removeItem(STORAGE_KEY); } catch (__) {}
+        return;
+      }
+      const clean = BankingModel.sanitizeProgress(raw, this.chapters.map((c) => c.id));
+      this.completed = clean.completed;
+      this.loan = clean.loan;
+      this.predictions = clean.predictions;
+      this.quiz = clean.quiz;
+    },
+
+    validateRestoredEntries() {
+      for (const chapter of this.chapters) {
+        for (const block of chapter.blocks || []) {
+          if (block.type === 'prediction' && block.config) {
+            this.ensurePrediction(block.config.id, (block.config.options || []).length);
+          }
+          if (block.type === 'quiz' && block.config) {
+            const qs = block.config.questions || [];
+            this.ensureQuiz(qs.length, qs.map((q) => (q.options || []).length));
+          }
+        }
+      }
+    },
+
+    resetProgress() {
+      this.completed = {};
+      this.loan = BankingModel.initialLoanState();
+      this.predictions = {};
+      this.quiz = {};
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+      window.dispatchEvent(new CustomEvent('banking:reset'));
+    },
+
+    completeMission(id) {
+      if (!id || this.completed[id] === true) return;
+      this.completed = { ...this.completed, [id]: true };
+      this.saveProgress();
+    },
+
+    railAria(chapter) {
+      const suffix = this.completed[chapter.id]
+        ? this.ui.masteredSuffix : this.ui.notMasteredSuffix;
+      return `${chapter.kicker} - ${suffix || ''}`;
+    },
+
+    loanAction(action) {
+      this.loan = BankingModel.transitionLoan(this.loan, action);
+      if (this.loan.phase === 'spent') this.completeMission('the-machine');
+      if (this.loan.phase === 'repaid') this.completeMission('the-delete-key');
+      this.saveProgress();
+    },
+
+    ensurePrediction(id, optionCount = 0) {
+      if (!id) return;
+      const current = this.predictions[id];
+      if (!current) {
+        this.predictions = { ...this.predictions, [id]: BankingModel.initialPredictionState() };
+        return;
+      }
+      if (optionCount > 0 && current.picked !== null && current.picked >= optionCount) {
+        this.predictions = { ...this.predictions, [id]: BankingModel.resetPrediction(current) };
+        this.saveProgress();
+      }
+    },
+
+    predictionState(id) {
+      return this.predictions[id] || BankingModel.initialPredictionState();
+    },
+
+    predictionRevealed(id) {
+      return this.predictions[id]?.revealed === true;
+    },
+
+    pickPrediction(id, index, answer, optionCount, missionId = '') {
+      const next = BankingModel.pickPrediction(this.predictionState(id), index, answer, optionCount);
+      this.predictions = { ...this.predictions, [id]: next };
+      if (next.solved && missionId) this.completeMission(missionId);
+      this.saveProgress();
+    },
+
+    revealPrediction(id, answer, optionCount) {
+      const next = BankingModel.revealPrediction(this.predictionState(id), answer, optionCount);
+      this.predictions = { ...this.predictions, [id]: next };
+      this.saveProgress();
+    },
+
+    resetPrediction(id) {
+      const next = BankingModel.resetPrediction(this.predictionState(id));
+      this.predictions = { ...this.predictions, [id]: next };
+      this.saveProgress();
+    },
+
+    blockVisible(block) {
+      if (block.afterPrediction && !this.predictionRevealed(block.afterPrediction)) return false;
+      if (block.afterMission && this.completed[block.afterMission] !== true) return false;
+      return true;
+    },
+
+    isWideBlock(type) {
+      return BankingModel.isWideBlock(type);
+    },
+
+    ensureQuiz(count, optionCounts = []) {
+      const next = { ...this.quiz };
+      let changed = false;
+      for (let i = 0; i < count; i++) {
+        const key = String(i);
+        if (!next[key]) {
+          next[key] = BankingModel.initialPredictionState();
+          changed = true;
+          continue;
+        }
+        const max = optionCounts[i];
+        if (Number.isInteger(max) && next[key].picked !== null && next[key].picked >= max) {
+          next[key] = BankingModel.resetPrediction(next[key]);
+          changed = true;
+        }
+      }
+      if (changed) {
+        this.quiz = next;
+        this.saveProgress();
+      }
+    },
+
+    quizState(qi) {
+      return this.quiz[String(qi)] || BankingModel.initialPredictionState();
+    },
+
+    pickQuiz(qi, index, answer, optionCount) {
+      const key = String(qi);
+      const next = BankingModel.pickPrediction(this.quizState(qi), index, answer, optionCount);
+      this.quiz = { ...this.quiz, [key]: next };
+      this.saveProgress();
+      return next;
+    },
+
+    revealQuiz(qi, answer, optionCount) {
+      const key = String(qi);
+      const next = BankingModel.revealPrediction(this.quizState(qi), answer, optionCount);
+      this.quiz = { ...this.quiz, [key]: next };
+      this.saveProgress();
+    },
+
+    resetQuiz(qi) {
+      const key = String(qi);
+      const next = BankingModel.resetPrediction(this.quizState(qi));
+      this.quiz = { ...this.quiz, [key]: next };
+      this.saveProgress();
+    },
+
+    goToChapter(id, focusHeading = false) {
+      const target = document.getElementById(id);
+      if (!target) return;
+      target.scrollIntoView({
+        behavior: this.reducedMotion() ? 'auto' : 'smooth',
+        block: 'start',
+      });
+      history.replaceState(null, '', `#${id}`);
+      if (focusHeading) {
+        target.querySelector('.chapter__title')?.focus({ preventScroll: true });
+      }
+    },
+
     step(delta) {
-      const i = this.activeIndex === -1 ? 0 : this.activeIndex;
-      const target = this.chapters[Math.max(0, Math.min(this.chapters.length - 1, i + delta))];
-      if (target) document.getElementById(target.id)?.scrollIntoView({ behavior: 'smooth' });
+      let nextIndex;
+      if (this.activeIndex === -1) {
+        if (delta < 0) return;
+        nextIndex = 0;
+      } else {
+        nextIndex = Math.max(0, Math.min(this.chapters.length - 1, this.activeIndex + delta));
+      }
+      const target = this.chapters[nextIndex];
+      if (target) this.goToChapter(target.id, true);
     },
   });
 
-  /* ----------------------------------------------------------
-     progressRail — the chapter dot navigation.
-     ---------------------------------------------------------- */
   Alpine.data('progressRail', () => ({
     go(id) {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
-      history.replaceState(null, '', `#${id}`);
+      this.$store.app.goToChapter(id, false);
+    },
+  }));
+
+  Alpine.data('prediction', (config = {}) => ({
+    config,
+    id: config.id || '',
+    init() {
+      this.$store.app.ensurePrediction(this.id, this.options.length);
+    },
+    get options() { return this.config.options || []; },
+    get answer() { return this.config.answer ?? -1; },
+    get state() { return this.$store.app.predictionState(this.id); },
+    get wrong() { return this.state.picked !== null && !this.state.solved && !this.state.revealed; },
+    get feedback() {
+      const opt = this.options[this.state.picked];
+      return opt ? opt.feedback : '';
+    },
+    get statusText() {
+      const ui = this.$store.app.ui;
+      if (this.state.solved) return ui.statusSolved || '';
+      if (this.state.revealed) return ui.statusRevealed || '';
+      if (this.state.picked !== null) return ui.statusWrong || '';
+      return ui.statusReady || '';
+    },
+    pick(i) {
+      this.$store.app.pickPrediction(
+        this.id, i, this.answer, this.options.length, this.config.missionId || '',
+      );
+    },
+    reveal() {
+      this.$store.app.revealPrediction(this.id, this.answer, this.options.length);
+    },
+    reset() {
+      this.$store.app.resetPrediction(this.id);
+    },
+    tagFor(i) {
+      const ui = this.$store.app.ui;
+      if (this.state.revealed && i === this.answer) return ui.answerTag || '';
+      if (this.state.picked === i && !this.state.revealed) return ui.predictedTag || '';
+      return '';
+    },
+    optClass(i) {
+      if (this.state.revealed && i === this.answer) return 'prediction__opt--correct';
+      if (this.state.picked === i && !this.state.revealed) return 'prediction__opt--wrong';
+      if (this.state.revealed) return 'prediction__opt--dim';
+      return '';
     },
   }));
 
@@ -137,6 +399,15 @@ document.addEventListener('alpine:init', () => {
       this.done = true;
     },
 
+    skipAndMark() {
+      this.finish();
+      this.$store.app.completeMission('the-hook');
+    },
+
+    destroy() {
+      clearTimeout(this._timer);
+    },
+
     lineClass(line) {
       return line.startsWith('>') ? 'terminal__line--out' : 'terminal__line--cmd';
     },
@@ -171,7 +442,10 @@ document.addEventListener('alpine:init', () => {
     get revealed() { return this.picked !== null; },
 
     pick(i) {
-      if (!this.revealed) this.picked = i;
+      if (!this.revealed) {
+        this.picked = i;
+        if (i === this.answer) this.$store.app.completeMission('three-kinds');
+      }
     },
 
     optClass(i) {
@@ -210,7 +484,7 @@ document.addEventListener('alpine:init', () => {
 
     // The big contextual button for the current step.
     get action() {
-      const go = () => this.next();
+      const go = () => this.stepAndMark(1);
       const replay = () => this.reset();
       if (this.mode === 'repay') {
         return this.step === 'repaid'
@@ -238,19 +512,26 @@ document.addEventListener('alpine:init', () => {
     },
 
     next() { if (!this.isLast) this.step = this.steps[this.steps.indexOf(this.step) + 1]; },
+    stepAndMark(direction) {
+      if (direction > 0) this.next();
+      else this.prev();
+      if (this.mode === 'create' && this.step === 'spent') this.$store.app.completeMission('the-machine');
+      if (this.mode === 'repay' && this.step === 'repaid') this.$store.app.completeMission('the-delete-key');
+    },
     prev() { if (!this.isFirst) this.step = this.steps[this.steps.indexOf(this.step) - 1]; },
     reset() { this.pause(); this.step = this.steps[0]; },
 
     play() {
       if (this.autoplay) { this.pause(); return; }
       if (this.isLast) this.reset();
-      this.next();
+      this.stepAndMark(1);
       this.autoplay = setInterval(() => {
         if (this.isLast) { this.pause(); return; }
-        this.next();
+        this.stepAndMark(1);
       }, 2400);
     },
     pause() { clearInterval(this.autoplay); this.autoplay = null; },
+    destroy() { this.pause(); },
   }));
 
   /* ----------------------------------------------------------
@@ -278,6 +559,10 @@ document.addEventListener('alpine:init', () => {
       ymax: 300,
       drawn: false,
       overlay: false,
+      toggleOverlay() {
+        this.overlay = !this.overlay;
+        if (this.overlay) this.$store.app.completeMission('money-flows');
+      },
       series: [
         { id: 'mortgage', label: 'Mortgage', tone: 'amber', data: DATA.mortgage.slice(0, n) },
         { id: 'business', label: 'Business', tone: 'green', data: DATA.business.slice(0, n) },
@@ -316,6 +601,7 @@ document.addEventListener('alpine:init', () => {
 
     choose(id) {
       this.route = this.route === id ? null : id;
+      if (this.route !== null) this.$store.app.completeMission('the-fix');
     },
 
     panelClass(s) {
@@ -339,7 +625,10 @@ document.addEventListener('alpine:init', () => {
     },
 
     pick(qi, oi) {
-      if (this.picked[qi] === undefined) this.picked[qi] = oi;
+      if (this.picked[qi] === undefined) {
+        this.picked[qi] = oi;
+        if (this.complete) this.$store.app.completeMission('the-takeaway');
+      }
     },
 
     optClass(qi, oi) {
@@ -367,6 +656,16 @@ document.addEventListener('alpine:init', () => {
     reality: config.reality || '',
     stamped: false,
     flipped: false,
+    showBack() {
+      this.flipped = true;
+      this.$store.app.completeMission('the-myth');
+    },
+    showFront() {
+      this.flipped = false;
+    },
+    resetCard() {
+      this.flipped = false;
+    },
   }));
 
 });

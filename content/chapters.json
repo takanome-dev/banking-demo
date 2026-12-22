@@ -1,4 +1,21 @@
 {
+  "ui": {
+    "missionsLabel": "Missions mastered",
+    "resetLabel": "Reset",
+    "masteredSuffix": "mastered",
+    "notMasteredSuffix": "not yet mastered",
+    "showAnswerLabel": "Show answer",
+    "retryLabel": "Try again",
+    "practiceLabel": "Try it yourself",
+    "predictedTag": "Your prediction",
+    "answerTag": "Answer",
+    "statusReady": "Choose a prediction. Wrong guesses give a clue, not a lockout.",
+    "statusWrong": "Not quite. Use the clue to adjust your prediction, or show the answer.",
+    "statusSolved": "Prediction confirmed.",
+    "statusRevealed": "Answer shown. Reading is open, and you can still practice for mastery.",
+    "mythBackLabel": "Back to the textbook story",
+    "panelPrefix": "Panel"
+  },
   "chapters": [
     {
       "id": "the-hook",
@@ -50,8 +67,18 @@
           "type": "ratioBar",
           "config": {
             "segments": [
-              { "label": "Cash", "pct": 3, "tone": "amber", "note": "Coins & notes — issued by the state, a rounding error of the money supply" },
-              { "label": "Bank money", "pct": 97, "tone": "green", "note": "Numbers in bank accounts — created by private banks when they lend" }
+              {
+                "label": "Cash",
+                "pct": 3,
+                "tone": "amber",
+                "note": "Coins & notes — issued by the state, a rounding error of the money supply"
+              },
+              {
+                "label": "Bank money",
+                "pct": 97,
+                "tone": "green",
+                "note": "Numbers in bank accounts — created by private banks when they lend"
+              }
             ]
           }
         },
@@ -64,7 +91,11 @@
           "type": "poll",
           "config": {
             "question": "Who creates most of the money?",
-            "options": ["The government", "The central bank", "Commercial banks"],
+            "options": [
+              "The government",
+              "The central bank",
+              "Commercial banks"
+            ],
             "answer": 2,
             "reveal": "84% of ~1,000 people surveyed picked government or central bank. In reality, commercial banks create ~97% of money when they lend."
           }
@@ -116,7 +147,12 @@
         },
         {
           "type": "taccount",
-          "config": { "mode": "create", "principal": 10000, "interest": 2000, "years": 5 }
+          "config": {
+            "mode": "create",
+            "principal": 10000,
+            "interest": 2000,
+            "years": 5
+          }
         },
         {
           "type": "stat",
@@ -144,7 +180,12 @@
         },
         {
           "type": "taccount",
-          "config": { "mode": "repay", "principal": 10000, "interest": 2000, "years": 5 }
+          "config": {
+            "mode": "repay",
+            "principal": 10000,
+            "interest": 2000,
+            "years": 5
+          }
         },
         {
           "type": "comic",
@@ -177,7 +218,15 @@
         },
         {
           "type": "chart",
-          "config": { "series": ["mortgage", "business"], "from": 1997, "to": 2011, "overlay": "house-prices" }
+          "config": {
+            "series": [
+              "mortgage",
+              "business"
+            ],
+            "from": 1997,
+            "to": 2011,
+            "overlay": "house-prices"
+          }
         },
         {
           "type": "paragraph",
@@ -202,13 +251,21 @@
                 "id": "existing-house",
                 "label": "Buy an existing house",
                 "tone": "amber",
-                "points": ["Same house as yesterday", "0 jobs created", "Price goes up"]
+                "points": [
+                  "Same house as yesterday",
+                  "0 jobs created",
+                  "Price goes up"
+                ]
               },
               {
                 "id": "small-business",
                 "label": "Fund a small business",
                 "tone": "green",
-                "points": ["10 jobs created", "New equipment", "Real output"]
+                "points": [
+                  "10 jobs created",
+                  "New equipment",
+                  "Real output"
+                ]
               }
             ]
           }
@@ -221,9 +278,18 @@
           "type": "timeline",
           "config": {
             "events": [
-              { "year": "1978", "text": "Deng visits Japan — sees small local banks at work" },
-              { "year": "→", "text": "thousands of village and town banks seeded across China" },
-              { "year": "+40y", "text": "four decades of small-business-driven growth" }
+              {
+                "year": "1978",
+                "text": "Deng visits Japan — sees small local banks at work"
+              },
+              {
+                "year": "→",
+                "text": "thousands of village and town banks seeded across China"
+              },
+              {
+                "year": "+40y",
+                "text": "four decades of small-business-driven growth"
+              }
             ]
           }
         }
@@ -247,19 +313,31 @@
             "questions": [
               {
                 "q": "Who creates most of the money?",
-                "options": ["The government", "Commercial banks", "The central bank"],
+                "options": [
+                  "The government",
+                  "Commercial banks",
+                  "The central bank"
+                ],
                 "answer": 1,
                 "why": "Around 97% of money is commercial-bank money, created when banks lend."
               },
               {
                 "q": "What happens to the principal when a loan is repaid?",
-                "options": ["It goes to the central bank", "It is destroyed", "It funds the next loan"],
+                "options": [
+                  "It goes to the central bank",
+                  "It is destroyed",
+                  "It funds the next loan"
+                ],
                 "answer": 1,
                 "why": "Repayment shrinks the balance sheet — the money vanishes. The bank keeps the interest."
               },
               {
                 "q": "Where did most new money flow in the UK between 1997 and 2011?",
-                "options": ["Small business", "Manufacturing", "Property"],
+                "options": [
+                  "Small business",
+                  "Manufacturing",
+                  "Property"
+                ],
                 "answer": 2,
                 "why": "Mortgage lending exploded while business lending stayed nearly flat — and house prices followed the money."
               }
@@ -270,9 +348,18 @@
           "type": "links",
           "config": {
             "items": [
-              { "label": "Where Does Money Come From? (NEF book)", "url": "https://neweconomics.org/2011/10/where-does-money-come-from" },
-              { "label": "BoE: Money creation in the modern economy (2014)", "url": "https://www.bankofengland.co.uk/quarterly-bulletin/2014/q1/money-creation-in-the-modern-economy" },
-              { "label": "Source video: LITTLE BIT BETTER (2026)", "url": "https://www.youtube.com/watch?v=yon5fqz6-v8" }
+              {
+                "label": "Where Does Money Come From? (NEF book)",
+                "url": "https://neweconomics.org/2011/10/where-does-money-come-from"
+              },
+              {
+                "label": "BoE: Money creation in the modern economy (2014)",
+                "url": "https://www.bankofengland.co.uk/quarterly-bulletin/2014/q1/money-creation-in-the-modern-economy"
+              },
+              {
+                "label": "Source video: LITTLE BIT BETTER (2026)",
+                "url": "https://www.youtube.com/watch?v=yon5fqz6-v8"
+              }
             ]
           }
         }

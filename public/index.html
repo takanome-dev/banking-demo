@@ -17,17 +17,32 @@
 
   <!-- Progress rail: chapter dots + labels -->
   <nav class="rail" aria-label="Chapters" x-data="progressRail">
+    <p class="rail__summary" aria-hidden="true">
+      <span x-text="$store.app.masteredCount"></span>/<span x-text="$store.app.chapters.length || 8"></span>
+    </p>
     <ol class="rail__list">
       <template x-for="(chapter, i) in $store.app.chapters" :key="chapter.id">
-        <li class="rail__item" :class="{ 'rail__item--active': $store.app.active === chapter.id }">
-          <a class="rail__link" :href="`#${chapter.id}`" @click.prevent="go(chapter.id)">
-            <span class="rail__dot" aria-hidden="true"></span>
+        <li class="rail__item"
+            :class="{ 'rail__item--active': $store.app.active === chapter.id, 'rail__item--done': $store.app.completed[chapter.id] }">
+          <a class="rail__link" :href="`#${chapter.id}`" :aria-label="$store.app.railAria(chapter)" @click.prevent="go(chapter.id)">
+            <span class="rail__dot" aria-hidden="true">
+              <span class="rail__check" x-show="$store.app.completed[chapter.id]">✓</span>
+            </span>
             <span class="rail__label" x-text="chapter.kicker"></span>
           </a>
         </li>
       </template>
     </ol>
   </nav>
+
+  <aside class="mission-hud" :aria-label="$store.app.ui.missionsLabel">
+    <span class="mission-hud__label" x-text="$store.app.ui.missionsLabel"></span>
+    <strong class="mission-hud__count">
+      <span x-text="$store.app.masteredCount"></span>/<span x-text="$store.app.chapters.length || 8"></span>
+    </strong>
+    <button type="button" class="mission-hud__reset" @click="$store.app.resetProgress()"
+            x-text="$store.app.ui.resetLabel"></button>
+  </aside>
 
   <main id="top">
     <!-- Hero -->
@@ -48,14 +63,18 @@
     </template>
 
     <template x-for="chapter in $store.app.chapters" :key="chapter.id">
-      <section class="chapter" :id="chapter.id"
-               x-intersect:enter.threshold.40="$store.app.active = chapter.id">
+      <section class="chapter" :id="chapter.id">
         <p class="chapter__kicker" x-text="chapter.kicker"></p>
-        <h2 class="chapter__title" x-text="chapter.title"></h2>
+        <h2 class="chapter__title" tabindex="-1" x-text="chapter.title"></h2>
         <p class="chapter__lede" x-text="chapter.lede"></p>
 
         <template x-for="(block, i) in chapter.blocks" :key="i">
-          <div class="block" x-intersect.once.threshold.25="$el.classList.add('is-revealed')">
+          <div class="block"
+               :data-wide="$store.app.isWideBlock(block.type) ? 'true' : 'false'"
+               :data-gated="(block.afterPrediction || block.afterMission) ? 'true' : 'false'"
+               x-show="$store.app.blockVisible(block)"
+               x-transition.opacity.duration.250ms
+               x-intersect.once.threshold.25="$el.classList.add('is-revealed')">
 
             <!-- Copy blocks (final) -->
             <template x-if="block.type === 'paragraph'">
@@ -76,12 +95,43 @@
               </blockquote>
             </template>
 
+            <!-- Shared predict-first card: wrong guesses give clues and never lock reading. -->
+            <template x-if="block.type === 'prediction'">
+              <div class="prediction" x-data="prediction(block.config)" :data-prediction-id="block.config.id">
+                <p class="prediction__kicker" x-text="block.config.kicker"></p>
+                <h3 class="prediction__prompt" :id="'prediction-prompt-' + block.config.id" x-text="block.config.prompt"></h3>
+                <div class="prediction__opts" role="group" :aria-labelledby="'prediction-prompt-' + block.config.id">
+                  <template x-for="(opt, oi) in block.config.options" :key="oi">
+                    <button type="button" class="prediction__opt" :class="optClass(oi)"
+                            :disabled="state.solved || state.revealed" @click="pick(oi)">
+                      <span x-text="opt.label"></span>
+                      <span class="prediction__tag" x-show="tagFor(oi)" x-text="tagFor(oi)"></span>
+                    </button>
+                  </template>
+                </div>
+                <p class="prediction__status" aria-live="polite" x-text="statusText"></p>
+                <p class="prediction__feedback" x-show="state.picked !== null" x-text="feedback"></p>
+                <div class="prediction__reveal" x-show="state.revealed" x-transition.opacity>
+                  <p class="prediction__reveal-label" x-text="block.config.revealLabel"></p>
+                  <p class="prediction__reveal-text" x-text="block.config.revealText"></p>
+                </div>
+                <div class="prediction__actions">
+                  <button type="button" class="prediction__btn prediction__btn--ghost" data-action="reveal"
+                          x-show="!state.revealed" @click="reveal()" x-text="$store.app.ui.showAnswerLabel"></button>
+                  <button type="button" class="prediction__btn" data-action="retry" x-show="wrong" @click="reset()"
+                          x-text="$store.app.ui.retryLabel"></button>
+                  <button type="button" class="prediction__btn prediction__btn--primary" data-action="practice"
+                          x-show="state.revealed && !state.solved" @click="reset()" x-text="$store.app.ui.practiceLabel"></button>
+                </div>
+              </div>
+            </template>
+
             <!-- Ch.0: auto-typing terminal -->
             <template x-if="block.type === 'typewriter'">
               <div class="terminal" x-data="typewriter(block.config)"
                    x-intersect.once.threshold.60="start()"
-                   @click="finish()" @keydown.enter="finish()" @keydown.space.prevent="finish()"
-                   tabindex="0" role="button" aria-label="Terminal replay. Activate to skip the typing animation.">
+                   @click="skipAndMark()" @keydown.enter="skipAndMark()" @keydown.space.prevent="skipAndMark()"
+                   tabindex="0" role="button" aria-label="Terminal scene. Activate to show the scene and mark chapter explored.">
                 <div class="terminal__bar" aria-hidden="true">
                   <span class="terminal__dot"></span><span class="terminal__dot"></span><span class="terminal__dot"></span>
                   <span class="terminal__title">ledger — live capture</span>
@@ -129,7 +179,8 @@
 
             <!-- Ch.1: mini-poll, stat reveals after you guess -->
             <template x-if="block.type === 'poll'">
-              <div class="poll" x-data="poll(block.config)" role="group" :aria-labelledby="'poll-question-' + chapter.id">
+              <div class="poll" x-data="poll(block.config)" role="group" :aria-labelledby="'poll-question-' + chapter.id"
+                   @banking:reset.window="picked = null">
                 <h3 class="poll__q" :id="'poll-question-' + chapter.id" x-text="question"></h3>
                 <div class="poll__opts">
                   <template x-for="(opt, i) in options" :key="opt">
@@ -148,9 +199,11 @@
             <template x-if="block.type === 'mythcards'">
               <div class="myth" x-data="mythcards(block.config)"
                    x-intersect.once.threshold.50="stamped = true"
-                   :class="{ 'myth--stamped': stamped }">
+                   :class="{ 'myth--stamped': stamped }" @banking:reset.window="resetCard()"
+                   x-effect="if ($refs.frontFace && $refs.backFace) { $refs.frontFace.inert = flipped; $refs.backFace.inert = !flipped; }">
                 <div class="myth__flip" :class="{ 'myth__flip--flipped': flipped }">
-                  <button type="button" class="myth__face myth__face--front" @click="flipped = true"
+                  <button type="button" class="myth__face myth__face--front" x-ref="frontFace" @click="showBack()"
+                          :tabindex="flipped ? -1 : 0" :aria-hidden="flipped ? 'true' : 'false'"
                           aria-label="The textbook story. Activate to see why it's wrong.">
                     <span class="myth__tag">THE TEXTBOOK STORY</span>
                     <ol class="myth__steps">
@@ -159,23 +212,23 @@
                     <span class="myth__stamp" aria-hidden="true">OUTDATED</span>
                     <span class="myth__hint">tap to debunk →</span>
                   </button>
-                  <button type="button" class="myth__face myth__face--back" @click="flipped = false"
-                          aria-label="Back to the textbook story">
+                  <button type="button" class="myth__face myth__face--back" x-ref="backFace" @click="showFront()"
+                          :tabindex="flipped ? 0 : -1" :aria-hidden="flipped ? 'false' : 'true'"
+                          :aria-label="$store.app.ui.mythBackLabel">
                     <span class="myth__tag myth__tag--green">WHAT ACTUALLY HAPPENS</span>
                     <p class="myth__debunk" x-text="debunk"></p>
+                    <span class="myth__tag myth__tag--green">THE ONE-LINE TRUTH</span>
+                    <p class="myth__reality" x-text="reality"></p>
                     <span class="myth__hint">← flip back</span>
                   </button>
-                </div>
-                <div class="myth__truth">
-                  <span class="myth__tag myth__tag--green">THE ONE-LINE TRUTH</span>
-                  <p class="myth__reality" x-text="reality"></p>
                 </div>
               </div>
             </template>
 
             <!-- Ch.3–4: double-entry T-account simulator -->
             <template x-if="block.type === 'taccount'">
-              <div class="tacct" x-data="tAccount(block.config)" :data-step="step" :data-mode="mode">
+              <div class="tacct" x-data="tAccount(block.config)" :data-step="step" :data-mode="mode"
+                   @banking:reset.window="reset()">
                 <div class="tacct__ledger">
                   <p class="tacct__bank">FIRST DEMO BANK — BALANCE SHEET</p>
                   <div class="tacct__cols">
@@ -201,9 +254,9 @@
                   </div>
                 </div>
                 <div class="tacct__controls">
-                  <button type="button" class="tacct__btn" @click="prev()" :disabled="isFirst" aria-label="Previous step">◀</button>
+                  <button type="button" class="tacct__btn" @click="stepAndMark(-1)" :disabled="isFirst" aria-label="Previous step">◀</button>
                   <button type="button" class="tacct__btn tacct__btn--primary" @click="action.act()" x-text="action.label"></button>
-                  <button type="button" class="tacct__btn" @click="next()" :disabled="isLast" aria-label="Next step">▶</button>
+                  <button type="button" class="tacct__btn" @click="stepAndMark(1)" :disabled="isLast" aria-label="Next step">▶</button>
                   <button type="button" class="tacct__btn" @click="play()" x-text="autoplay ? '❚❚ pause' : '▶▶ auto'"></button>
                 </div>
                 <p class="tacct__caption" aria-live="polite" x-text="caption"></p>
@@ -266,7 +319,7 @@
                   </svg>
                 </div>
                 <div class="chart__footer">
-                  <button type="button" class="chart__toggle" @click="overlay = !overlay" :aria-pressed="overlay"
+                  <button type="button" class="chart__toggle" @click="toggleOverlay()" :aria-pressed="overlay"
                           x-text="overlay ? '− hide house prices' : '+ overlay house prices'"></button>
                   <p class="chart__caption" x-show="drawn" x-transition.opacity.duration.800ms>
                     Same houses + more money chasing them → <strong>prices up</strong>.
@@ -277,7 +330,7 @@
 
             <!-- Ch.6: route-the-credit flow comparison -->
             <template x-if="block.type === 'flow'">
-              <div class="flow" x-data="flowDiagram(block.config)">
+              <div class="flow" x-data="flowDiagram(block.config)" @banking:reset.window="route = null">
                 <p class="flow__source">
                   <span class="flow__amount" x-text="fmt(amount)"></span>
                   <span class="flow__of">of newly created credit — point it somewhere</span>
@@ -323,7 +376,7 @@
 
             <!-- Ch.7: recap quiz -->
             <template x-if="block.type === 'quiz'">
-              <div class="quiz" x-data="quizCard(block.config)">
+              <div class="quiz" x-data="quizCard(block.config)" @banking:reset.window="picked = {}">
                 <p class="quiz__title">RECAP — THREE QUESTIONS</p>
                 <template x-for="(q, qi) in questions" :key="qi">
                   <div class="quiz__card">
@@ -383,6 +436,7 @@
     </footer>
   </main>
 
+  <script src="/static/js/model.js" defer></script>
   <script src="/static/js/app.js" defer></script>
   <script src="/static/js/vendor/alpine-intersect.min.js" defer></script>
   <script src="/static/js/vendor/alpine.min.js" defer></script>

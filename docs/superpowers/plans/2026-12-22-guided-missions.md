@@ -42,8 +42,8 @@
 - Create: `docs/superpowers/specs/2026-12-22-guided-missions-design.md`
 - Create: `docs/superpowers/plans/2026-12-22-guided-missions.md`
 
-- [ ] Self-review both docs for missing interfaces, contradictions, placeholders (`TBD`, `TODO`, `implement later`), and inconsistent method names. Fix inline.
-- [ ] Run baseline checks and commit/push checkpoint 0.
+- [x] Self-review both docs for missing interfaces, contradictions, placeholders (`TBD`, `TODO`, `implement later`), and inconsistent method names. Fix inline.
+- [x] Run baseline checks and commit/push checkpoint 0.
 
 ```bash
 python3 -c "from pathlib import Path; bad=[(p,i) for p in ['docs/superpowers/specs/2026-12-22-guided-missions-design.md','docs/superpowers/plans/2026-12-22-guided-missions.md'] for i,l in enumerate(Path(p).read_text().splitlines(),1) if 'python3 -c' not in l and any(t in l for t in ('TODO'+':','TBD'+':','FIX'+'ME','<place'+'holder>'))]; print(bad); assert not bad"
@@ -111,7 +111,7 @@ goToChapter(id, focusHeading = false) // smooth unless reduced motion; updates h
 step(delta)                          // chapter relative to activeIndex, calls goToChapter(target.id, true)
 ```
 
-- [ ] **Step 1: Write failing Node model tests and run RED.**
+- [x] **Step 1: Write failing Node model tests and run RED.**
 
 Create `tests/model.test.js` with `node:test` covering:
 - Full loan path `idle -> approved -> spent -> principalRepaid -> repaid`, with `assetDelta`, `liabilityDelta`, `borrowerDeposit`, `sellerDeposit`, and `interestIncome` exact at each phase. Specifically assert `interestIncome === 0` after principal deletion and `2000` only after `pay-interest`.
@@ -133,7 +133,7 @@ node --test tests/model.test.js
 # Expected: FAIL, Cannot find module '../public/js/model.js'
 ```
 
-- [ ] **Step 2: Implement `public/js/model.js` minimally and run GREEN.**
+- [x] **Step 2: Implement `public/js/model.js` minimally and run GREEN.**
 
 Use an IIFE with UMD-style export:
 
@@ -160,13 +160,13 @@ node --test tests/model.test.js
 # Expected: all tests pass, 0 failures
 ```
 
-- [ ] **Step 3: Write failing Go HTML asset-order test and run RED.**
+- [x] **Step 3: Write failing Go HTML asset-order test and run RED.**
 
 In `content_test.go`, add `TestMissionScriptOrder` using `testServer(t)` and `get(t, srv, "/")`. Read body as string and assert `strings.Index(html, "/static/js/model.js")` is non-negative and less than `strings.Index(html, "/static/js/app.js")`. Also `GET /static/js/model.js` must return 200.
 
 Run `go test ./... -run TestMissionScriptOrder -v`. Expected: FAIL because `index.html` has no `model.js` script tag.
 
-- [ ] **Step 4: Expand `store('app')` and add the mission shell and guardrails.**
+- [x] **Step 4: Expand `store('app')` and add the mission shell and guardrails.**
 
 In `index.html`:
 - Add `model.js` with `defer` before `app.js`.
@@ -215,7 +215,7 @@ CDP browser check at `http://localhost:8080`:
 - At 1024px rail label is hidden (`display:none`) and no overlap occurs. At 1629px a `[data-wide="true"]` block (chart) measures >=950px wide. Inactive myth back face has `tabIndex === -1` and `aria-hidden === "true"`; flipping makes front inactive and reveals Ch.2 completion.
 - Inject a temporary `prediction` block plus an `afterPrediction` paragraph into `Alpine.store('app').chapters[0].blocks` via main-world `Runtime.evaluate`. Verify wrong pick leaves paragraph hidden and correct option unhighlighted, shows chosen feedback, retry works, correct pick reveals paragraph and masters the passed `missionId`, and `Show answer` after reload/retry reveals paragraph without falsely setting `solved`.
 
-- [ ] **Step 5: Commit and push checkpoint 1.**
+- [x] **Step 5: Commit and push checkpoint 1.**
 
 ```bash
 git diff --check
@@ -249,12 +249,10 @@ git push origin main
     "options": [{ "label": "Choice", "feedback": "Specific clue for this choice" }],
     "answer": 1,
     "revealLabel": "WHAT HAPPENED",
-    "revealText": "One-sentence takeaway shown after correct guess or Show answer.",
-    "showAnswerLabel": "Show answer",
-    "retryLabel": "Try again",
-    "practiceLabel": "Try it yourself"
+    "revealText": "One-sentence takeaway shown after correct guess or Show answer."
   }
   ```
+  Shared button labels, tags, and status strings live once in the root `ui` object in `content/chapters.json` and are served by `store('app').ui` (`missionsLabel`, `resetLabel`, `showAnswerLabel`, `retryLabel`, `practiceLabel`, `predictedTag`, `answerTag`, `statusReady`, `statusWrong`, `statusSolved`, `statusRevealed`).
 - Block gates `afterPrediction: "<prediction id>"` and `afterMission: "<chapter id>"` already work from M1.
 - Remove `poll` block/component/CSS entirely. Chapter 1 uses `prediction` with `missionId: "three-kinds"` and reveals the 84% note via `revealText` plus sibling creator stat/bar.
 
