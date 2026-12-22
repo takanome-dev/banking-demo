@@ -409,11 +409,33 @@
       "lede": "The only real limit on creation is who banks choose to lend to. That choice quietly rewrote your life.",
       "blocks": [
         {
-          "type": "paragraph",
-          "text": "Lending to a business is far riskier for a bank than lending against a house. So new money floods into property — not into factories, tools, or jobs."
+          "type": "prediction",
+          "config": {
+            "id": "flows-prediction",
+            "kicker": "PREDICTION // WHAT CONSTRAINS CREDIT",
+            "prompt": "Banks create deposits when they lend. What actually constrains how much credit they create and where it goes?",
+            "options": [
+              {
+                "label": "They must first collect an equal amount of savers' deposits",
+                "feedback": "That is the fractional-reserve story we just tested. Lending writes a new deposit directly; banks do not wait for an identical saver deposit first."
+              },
+              {
+                "label": "Capital rules, settlement needs, profitability, and who banks choose to lend to",
+                "feedback": "Exactly. Creating a deposit is easy; keeping loans safe, settling transfers, meeting capital rules, and earning a return are the real constraints."
+              },
+              {
+                "label": "Only a fixed legal cash quota set each January",
+                "feedback": "The US legal reserve requirement has been 0% since March 2020 and most Western countries have none, though liquidity and settlement needs remain. Bank incentives and risk decide where credit goes."
+              }
+            ],
+            "answer": 1,
+            "revealLabel": "Show answer",
+            "revealText": "Deposits are created by lending, so the amount and direction of new money depend heavily on bank incentives and risk. Explore the 1997-2011 chart below to see where credit actually flowed."
+          }
         },
         {
           "type": "chart",
+          "afterPrediction": "flows-prediction",
           "config": {
             "series": [
               "mortgage",
@@ -421,12 +443,83 @@
             ],
             "from": 1997,
             "to": 2011,
-            "overlay": "house-prices"
+            "overlay": "house-prices",
+            "title": "UK BANK LENDING",
+            "unit": "index: 1997 = 100, illustrative series after NEF and Bank of England patterns",
+            "mortgageLabel": "Mortgage lending",
+            "businessLabel": "Business lending",
+            "pricesLabel": "House prices",
+            "deltaLabelTemplate": "since {baseYear}",
+            "playLabel": "Play 1997-2011",
+            "pauseLabel": "Pause",
+            "scrubLabel": "Explore year",
+            "presetYearsLabel": "Jump to year",
+            "overlayShowLabel": "Show house prices",
+            "overlayHideLabel": "Hide house prices",
+            "promptCaption": "At 1997 both indexes start at 100. Drag the year slider, choose a year preset, or press Play to trace how credit moved between 1997 and 2011.",
+            "captionTemplate": "At {year}, mortgage lending is {mortgage} ({mortgageDelta} since {baseYear}) while business lending is {business} ({businessDelta}). Compare how much faster credit grew in housing than in business loans.",
+            "pricesCaptionTemplate": "At {year}: mortgage index {mortgage} ({mortgageDelta} since {baseYear}), house-price index {prices} ({priceDelta}), business index {business} ({businessDelta}). More money chasing similar homes pushes prices up.",
+            "ariaTemplate": "Line chart at {year}: mortgage index {mortgage}, business index {business}. ",
+            "ariaPricesSuffix": "House-price index {prices}.",
+            "data": {
+              "mortgage": [
+                100,
+                112,
+                128,
+                145,
+                165,
+                185,
+                205,
+                225,
+                240,
+                255,
+                265,
+                270,
+                272,
+                275,
+                280
+              ],
+              "business": [
+                100,
+                102,
+                104,
+                105,
+                107,
+                108,
+                110,
+                111,
+                112,
+                113,
+                113,
+                112,
+                110,
+                109,
+                110
+              ],
+              "prices": [
+                100,
+                108,
+                120,
+                135,
+                152,
+                170,
+                190,
+                210,
+                228,
+                240,
+                232,
+                225,
+                228,
+                235,
+                240
+              ]
+            }
           }
         },
         {
           "type": "paragraph",
-          "text": "Same houses, more money chasing them: prices rise. Your parents bought at 24. You're 30 and renting. The rules changed and nobody told you."
+          "afterPrediction": "flows-prediction",
+          "text": "For someone trying to buy a first home, the shift from 1997 to 2011 in these Bank of England-era patterns is not abstract. Mortgage credit expanded far faster than business lending and house prices climbed with it. Your parents could buy at 24; at 30, you are still renting in a market shaped by where credit went. The rules changed and nobody told you."
         }
       ],
       "source": "Chart illustrative, after NEF/BoE data in Where Does Money Come From?"
@@ -439,39 +532,108 @@
       "lede": "Same machine, different direction — completely different economy.",
       "blocks": [
         {
+          "type": "prediction",
+          "config": {
+            "id": "fix-prediction",
+            "kicker": "PREDICTION // WHERE BANKS PREFER TO LEND",
+            "prompt": "If both loans create deposits the same way, why do big banks so often prefer large property loans over small-business loans?",
+            "options": [
+              {
+                "label": "Business loans never create deposits",
+                "feedback": "Wrong mechanism: every bank loan writes a new deposit into someone's account. Both a housing loan and a business loan create deposit money the same way."
+              },
+              {
+                "label": "Property deals offer steadier collateral and big deals spread underwriting effort over far more dollars",
+                "feedback": "Yes, that matches the incentive story in the source material: property collateral is easier to value and resell, and large deals spread credit-checking effort over many more dollars."
+              },
+              {
+                "label": "Central-bank law forbids business lending above $50,000",
+                "feedback": "There is no central-bank law capping business loans at $50,000. The pull toward large property loans comes from collateral and deal economics, not a legal size ban."
+              }
+            ],
+            "answer": 1,
+            "revealLabel": "Show answer",
+            "revealText": "Both loan types create deposits. The difference is incentive: collateral that is easy to value and resell, and deal sizes that spread underwriting effort. Route the $1,000,000 below to compare the two outcomes."
+          }
+        },
+        {
           "type": "flow",
+          "afterPrediction": "fix-prediction",
           "config": {
             "amount": 1000000,
+            "jobsPerMillion": 10,
+            "businessShare": 50,
+            "allocationLabel": "CREDIT ALLOCATION",
+            "presetLabel": "Try a route preset",
+            "businessShareLabel": "Share to small business",
+            "housingShareLabel": "Share to existing housing",
+            "allocatedLabel": "Allocated from this pool",
+            "pricePressureLabel": "Upward pressure on home prices",
+            "illustrativeJobsLabel": "illustrative jobs supported",
+            "fullAmountNote": "Route patterns below describe putting the full $1,000,000 into this path. Amounts and figures above track your current split.",
+            "incentiveLabel": "BANK INCENTIVE",
+            "scenarioNote": "Test both extreme routes (all housing and all small business) to complete this mission. Presets or the slider both count.",
+            "completeNote": "You tested both extremes. Either way the same $1,000,000 of credit creates deposits; where it goes changes housing pressure and jobs, and bank incentives shape that direction.",
+            "shareOutputTemplate": "{businessPct}% business / {housePct}% housing",
+            "srStatusTemplate": "Credit allocation: {housePct}% to existing housing ({houseAmount}) and {businessPct}% to small business ({businessAmount}), about {jobs} illustrative jobs.",
+            "pressureLabels": {
+              "high": "High",
+              "medium": "Medium",
+              "low": "Low"
+            },
+            "presets": [
+              {
+                "id": "existing-house",
+                "label": "All $1M to existing housing",
+                "share": 0
+              },
+              {
+                "id": "split",
+                "label": "Split $500k / $500k",
+                "share": 50
+              },
+              {
+                "id": "small-business",
+                "label": "All $1M to small business",
+                "share": 100
+              }
+            ],
             "scenarios": [
               {
                 "id": "existing-house",
                 "label": "Buy an existing house",
                 "tone": "amber",
+                "side": "housing",
                 "points": [
                   "Same house as yesterday",
                   "0 jobs created",
                   "Price goes up"
-                ]
+                ],
+                "incentive": "One property valuation and one title file. Homes are easy to compare and resell, so a bank can deploy a large amount with little credit analysis per dollar."
               },
               {
                 "id": "small-business",
                 "label": "Fund a small business",
                 "tone": "green",
+                "side": "business",
                 "points": [
                   "10 jobs created",
                   "New equipment",
                   "Real output"
-                ]
+                ],
+                "incentive": "A $50k business loan needs close knowledge of the owner, cash flow, and inventory. That same effort spread over fewer dollars earns less for a large bank per dollar analyzed."
               }
             ]
           }
         },
         {
           "type": "paragraph",
-          "text": "Big banks won't do it: processing a $50k loan costs the same effort as a $50M one. It takes many small local banks — where the manager knows the owners by name. Around two-thirds of jobs in advanced economies come from small businesses."
+          "afterPrediction": "fix-prediction",
+          "text": "Big banks often prefer big property deals: checking a $50k business loan takes much of the same effort as checking a $50M one. Local relationship banks are where small firms find lenders who know the owners by name. Around two-thirds of jobs in advanced economies come from small businesses."
         },
         {
           "type": "timeline",
+          "afterPrediction": "fix-prediction",
           "config": {
             "events": [
               {

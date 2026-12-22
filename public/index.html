@@ -362,86 +362,149 @@
 
             <!-- Ch.5: lending line chart -->
             <template x-if="block.type === 'chart'">
-              <figure class="chart" x-data="lendingChart(block.config)" x-intersect.once.threshold.40="drawn = true">
+              <figure class="chart" x-data="lendingChart(block.config)" @banking:reset.window="onGlobalReset()">
                 <figcaption class="chart__title">
-                  <span>UK BANK LENDING <span x-text="from"></span>–<span x-text="to"></span></span>
-                  <span class="chart__unit">index: 1997 = 100 · illustrative, after NEF/BoE</span>
+                  <span x-text="config.title"></span>
+                  <span class="chart__unit" x-text="config.unit"></span>
                 </figcaption>
+                <div class="chart__kpis">
+                  <div class="chart__kpi" data-kpi="mortgage">
+                    <span class="chart__kpi-label" x-text="config.mortgageLabel"></span>
+                    <strong class="chart__kpi-val" x-text="kpiVal('mortgage')"></strong>
+                    <div class="chart__kpi-delta">
+                      <strong class="chart__kpi-delta-val" x-text="kpiDelta('mortgage')"></strong>
+                      <span x-text="deltaLabel"></span>
+                    </div>
+                  </div>
+                  <div class="chart__kpi" data-kpi="business">
+                    <span class="chart__kpi-label" x-text="config.businessLabel"></span>
+                    <strong class="chart__kpi-val" x-text="kpiVal('business')"></strong>
+                    <div class="chart__kpi-delta">
+                      <strong class="chart__kpi-delta-val" x-text="kpiDelta('business')"></strong>
+                      <span x-text="deltaLabel"></span>
+                    </div>
+                  </div>
+                  <div class="chart__kpi" data-kpi="prices" x-show="overlay">
+                    <span class="chart__kpi-label" x-text="config.pricesLabel"></span>
+                    <strong class="chart__kpi-val" x-text="kpiVal('prices')"></strong>
+                    <div class="chart__kpi-delta">
+                      <strong class="chart__kpi-delta-val" x-text="kpiDelta('prices')"></strong>
+                      <span x-text="deltaLabel"></span>
+                    </div>
+                  </div>
+                </div>
                 <div class="chart__scroll">
-                  <!-- NOTE: no x-for inside <svg> — the HTML parser doesn't
-                           give <template> a .content in foreign content, so
-                           Alpine loops silently fail here. Elements are literal. -->
-                  <svg viewBox="0 0 720 340" class="chart__svg" role="img"
-                       aria-label="Line chart: mortgage lending rises steeply from 1997 to 2011 while business lending stays nearly flat.">
-                    <!-- y grid + labels -->
-                    <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(0)"   :y2="y(0)"></line>
-                    <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(100)" :y2="y(100)"></line>
-                    <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(200)" :y2="y(200)"></line>
-                    <line class="chart__grid" :x1="L" :x2="W - R" :y1="y(300)" :y2="y(300)"></line>
-                    <text class="chart__tick" :x="L - 8" :y="y(0) + 4"   text-anchor="end">0</text>
-                    <text class="chart__tick" :x="L - 8" :y="y(100) + 4" text-anchor="end">100</text>
-                    <text class="chart__tick" :x="L - 8" :y="y(200) + 4" text-anchor="end">200</text>
-                    <text class="chart__tick" :x="L - 8" :y="y(300) + 4" text-anchor="end">300</text>
-                    <!-- x labels: from / mid / to -->
-                    <text class="chart__tick" :x="x(0)"     :y="H - 8" text-anchor="middle" x-text="from"></text>
-                    <text class="chart__tick" :x="x(n / 2)" :y="H - 8" text-anchor="middle" x-text="mid"></text>
-                    <text class="chart__tick" :x="x(n - 1)" :y="H - 8" text-anchor="middle" x-text="to"></text>
-                    <!-- series lines: mortgage (amber), business (green), prices (overlay) -->
-                    <path class="chart__line" data-tone="amber" :d="linePath(series[0].data)" pathLength="1000" fill="none"
-                          :style="`stroke-dashoffset: ${drawn ? 0 : 1000}`"></path>
-                    <path class="chart__line" data-tone="green" :d="linePath(series[1].data)" pathLength="1000" fill="none"
-                          :style="`stroke-dashoffset: ${drawn ? 0 : 1000}; transition-delay: 350ms`"></path>
-                    <path class="chart__line chart__line--prices" :d="linePath(prices.data)" pathLength="1000" fill="none"
-                          :style="`stroke-dashoffset: ${drawn && overlay ? 0 : 1000}`"></path>
-                    <!-- end-of-line labels -->
-                    <text class="chart__end" data-tone="amber" :x="W - R + 6" :y="y(series[0].data.at(-1)) + 4"
-                          x-text="`Mortgage ${series[0].data.at(-1)}`"></text>
-                    <text class="chart__end" data-tone="green" :x="W - R + 6" :y="y(series[1].data.at(-1)) + 4"
-                          x-text="`Business ${series[1].data.at(-1)}`"></text>
-                    <text class="chart__end chart__end--prices" x-show="overlay" :x="W - R + 6"
-                          :y="y(prices.data.at(-1)) - 8" x-text="`Prices ${prices.data.at(-1)}`"></text>
+                  <!-- Literal SVG nodes only: HTML parser foreign content does not
+                       support Alpine x-for template fragments reliably here. -->
+                  <svg x-ref="svg" class="chart__svg" role="img" :aria-label="ariaSummary">
+                    <line class="chart__grid" :x1="leftPad" :x2="viewW - rightPad" :y1="y(0)" :y2="y(0)"></line>
+                    <line class="chart__grid" :x1="leftPad" :x2="viewW - rightPad" :y1="y(100)" :y2="y(100)"></line>
+                    <line class="chart__grid" :x1="leftPad" :x2="viewW - rightPad" :y1="y(200)" :y2="y(200)"></line>
+                    <line class="chart__grid" :x1="leftPad" :x2="viewW - rightPad" :y1="y(300)" :y2="y(300)"></line>
+                    <text class="chart__tick" :x="leftPad - 8" :y="y(0) + 4" text-anchor="end">0</text>
+                    <text class="chart__tick" :x="leftPad - 8" :y="y(100) + 4" text-anchor="end">100</text>
+                    <text class="chart__tick" :x="leftPad - 8" :y="y(200) + 4" text-anchor="end">200</text>
+                    <text class="chart__tick" :x="leftPad - 8" :y="y(300) + 4" text-anchor="end">300</text>
+                    <text class="chart__tick" :x="x(0)" :y="viewH - 10" text-anchor="start" x-text="from"></text>
+                    <text class="chart__tick" :x="x(midIndex)" :y="viewH - 10" text-anchor="middle" x-text="mid"></text>
+                    <text class="chart__tick" :x="x(n - 1)" :y="viewH - 10" text-anchor="end" x-text="to"></text>
+
+                    <line class="chart__cursor" :x1="x(idx)" :x2="x(idx)" :y1="topPad" :y2="viewH - bottomPad"></line>
+                    <path class="chart__line" data-tone="amber" :class="{ 'chart__line--drawn': drawn }" :d="mortgagePath" fill="none"></path>
+                    <path class="chart__line" data-tone="green" :class="{ 'chart__line--drawn': drawn }" :d="businessPath" fill="none"></path>
+                    <path class="chart__line chart__line--prices" x-show="overlay" :class="{ 'chart__line--drawn': drawn }" :d="pricesPath" fill="none"></path>
+                    <circle class="chart__dot" data-tone="amber" :cx="x(idx)" :cy="y(currentValues.mortgage)" r="4.5"></circle>
+                    <circle class="chart__dot" data-tone="green" :cx="x(idx)" :cy="y(currentValues.business)" r="4.5"></circle>
+                    <circle class="chart__dot chart__dot--prices" x-show="overlay" :cx="x(idx)" :cy="y(currentValues.prices)" r="4.5"></circle>
                   </svg>
                 </div>
-                <div class="chart__footer">
-                  <button type="button" class="chart__toggle" @click="toggleOverlay()" :aria-pressed="overlay"
-                          x-text="overlay ? '− hide house prices' : '+ overlay house prices'"></button>
-                  <p class="chart__caption" x-show="drawn" x-transition.opacity.duration.800ms>
-                    Same houses + more money chasing them → <strong>prices up</strong>.
-                  </p>
+                <div class="chart__scrub">
+                  <div class="chart__scrub-head">
+                    <span class="chart__scrub-label" x-text="config.scrubLabel"></span>
+                    <output class="chart__year-out" data-chart-year-out x-text="year"></output>
+                  </div>
+                  <input type="range" class="chart__range" :min="from" :max="to" step="1" :value="year"
+                         @input="setYear($event.target.value)" :aria-label="config.scrubLabel">
                 </div>
+                <div class="chart__presets" role="group" :aria-label="config.presetYearsLabel">
+                  <template x-for="yr in yearPresets" :key="yr">
+                    <button type="button" class="chart__preset" :class="{ 'chart__preset--active': year === yr }"
+                            :aria-pressed="year === yr" @click="setYear(yr)" x-text="yr"></button>
+                  </template>
+                </div>
+                <div class="chart__actions">
+                  <button type="button" class="chart__btn chart__btn--primary" data-chart-play
+                          @click="play()" :aria-pressed="playing"
+                          x-text="playing ? config.pauseLabel : config.playLabel"></button>
+                  <button type="button" class="chart__btn" data-chart-overlay
+                          @click="toggleOverlay()" :aria-pressed="overlay"
+                          x-text="overlay ? config.overlayHideLabel : config.overlayShowLabel"></button>
+                </div>
+                <p class="chart__caption" aria-live="polite" x-text="caption"></p>
               </figure>
             </template>
 
             <!-- Ch.6: route-the-credit flow comparison -->
             <template x-if="block.type === 'flow'">
-              <div class="flow" x-data="flowDiagram(block.config)" @banking:reset.window="route = null">
-                <p class="flow__source">
-                  <span class="flow__amount" x-text="fmt(amount)"></span>
-                  <span class="flow__of">of newly created credit — point it somewhere</span>
-                </p>
-                <div class="flow__choices" role="group" aria-label="Route the money">
-                  <template x-for="s in scenarios" :key="s.id">
-                    <button type="button" class="flow__choice" :data-tone="s.tone"
-                            :aria-pressed="route === s.id" @click="choose(s.id)">
-                      <span x-text="s.label"></span>
-                    </button>
+              <div class="flow" x-data="flowDiagram(block.config)" @banking:reset.window="onGlobalReset()">
+                <div class="flow__top">
+                  <span class="flow__label" x-text="config.allocationLabel"></span>
+                  <strong class="flow__total-amt" x-text="fmt(amount)"></strong>
+                </div>
+                <div class="flow__bar" aria-hidden="true">
+                  <span class="flow__seg" data-tone="amber" :style="'width: ' + alloc.houseShare + '%'"></span>
+                  <span class="flow__seg" data-tone="green" :style="'width: ' + alloc.businessShare + '%'"></span>
+                </div>
+                <div class="flow__bar-legend">
+                  <span x-text="config.housingShareLabel + ': ' + alloc.houseShare + '%'"></span>
+                  <span x-text="config.businessShareLabel + ': ' + alloc.businessShare + '%'"></span>
+                </div>
+
+                <p class="flow__group-label" x-text="config.presetLabel"></p>
+                <div class="flow__presets" role="group" :aria-label="config.presetLabel">
+                  <template x-for="p in presets" :key="p.id">
+                    <button type="button" class="flow__preset" :data-preset-id="p.id"
+                            :aria-pressed="isPreset(p)" @click="choosePreset(p)" x-text="p.label"></button>
                   </template>
                 </div>
+
+                <div class="flow__slider-block">
+                  <div class="flow__slider-head">
+                    <span class="flow__group-label" x-text="config.businessShareLabel"></span>
+                    <output class="flow__output" data-share-output x-text="shareOutput"></output>
+                  </div>
+                  <input type="range" class="flow__range" min="0" max="100" step="5" :value="businessShare"
+                         @input="setShare($event.target.value)" :aria-label="config.businessShareLabel">
+                </div>
+                <p class="flow__note" x-text="config.scenarioNote"></p>
+
                 <div class="flow__panels">
-                  <template x-for="s in scenarios" :key="s.id + '-panel'">
-                    <div class="flow__panel" :data-tone="s.tone" :class="panelClass(s)" aria-live="polite">
+                  <template x-for="s in scenarios" :key="s.id">
+                    <div class="flow__panel" :data-tone="s.tone" :data-scenario="s.id">
                       <h4 class="flow__ptitle" x-text="s.label"></h4>
+                      <div class="flow__amount-row">
+                        <span class="flow__alloc-label" x-text="config.allocatedLabel"></span>
+                        <strong class="flow__amt" data-panel-amount x-text="fmt(scenarioView(s).amount)"></strong>
+                      </div>
+                      <div class="flow__metric">
+                        <span class="flow__metric-label" x-text="scenarioView(s).indicatorLabel"></span>
+                        <strong class="flow__metric-val" data-metric-val x-text="scenarioView(s).indicatorValue"></strong>
+                      </div>
+                      <p class="flow__full-note" x-text="config.fullAmountNote"></p>
                       <ul class="flow__points">
-                        <template x-for="(p, i) in s.points" :key="i">
-                          <li x-show="route === s.id" x-transition.opacity.duration.400ms
-                              :style="`transition-delay: ${i * 200}ms`" x-text="p"></li>
+                        <template x-for="(pt, pi) in s.points" :key="pi">
+                          <li x-text="pt"></li>
                         </template>
                       </ul>
-                      <p class="flow__idle" x-show="route !== s.id"
-                         x-text="route === null ? 'awaiting your choice…' : 'not this time'"></p>
+                      <div class="flow__incentive">
+                        <span class="flow__incentive-tag" x-text="config.incentiveLabel"></span>
+                        <p x-text="s.incentive"></p>
+                      </div>
                     </div>
                   </template>
                 </div>
+                <p class="flow__complete" data-flow-complete x-show="$store.app.completed['the-fix']" x-text="config.completeNote"></p>
+                <p class="sr-only" aria-live="polite" x-text="statusText"></p>
               </div>
             </template>
 

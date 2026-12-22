@@ -13,6 +13,13 @@ test('formatSignedCurrency formats positive, zero, and negative amounts', () => 
   assert.equal(M.formatSignedCurrency(Number.NaN), '$0');
 });
 
+test('formatTemplate removes missing tokens, repeats known ones, and keeps falsy values', () => {
+  assert.equal(M.formatTemplate('A {x} B {missing} C {x}', { x: 5 }), 'A 5 B  C 5');
+  assert.equal(M.formatTemplate('{n}/{n}/{flag}/{zero}', { n: 7, flag: false, zero: 0 }), '7/7/false/0');
+  assert.equal(M.formatTemplate('{constructor}|{toString}|{year}', { year: 2004 }), '||2004');
+  assert.equal(M.formatTemplate(null, { year: 2004 }), '');
+});
+
 test('loan lifecycle creates, moves, and deletes principal separately from interest', () => {
   let s = M.initialLoanState();
   assert.deepEqual(s, { phase: 'idle', repayFrom: null });

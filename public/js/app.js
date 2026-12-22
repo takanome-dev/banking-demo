@@ -592,78 +592,260 @@ document.addEventListener('alpine:init', () => {
   }));
 
   /* ----------------------------------------------------------
-     lendingChart — Ch.5. Stylized SVG line chart, 1997→2011.
-     Lines draw on entry (stroke-dashoffset); house prices are an
-     optional overlay. Data is illustrative, indexed 1997 = 100.
+     lendingChart - Ch.5 time exploration over years 1997..2011.
+     Series data and copy templates come from block.config.
      ---------------------------------------------------------- */
-  Alpine.data('lendingChart', (config = {}) => {
-    const from = config.from ?? 1997;
-    const to = config.to ?? 2011;
-    const n = to - from + 1;
-    // Illustrative index values (1997 = 100), after NEF/BoE data.
-    const DATA = {
-      mortgage: [100, 112, 128, 145, 165, 185, 205, 225, 240, 255, 265, 270, 272, 275, 280],
-      business: [100, 102, 104, 105, 107, 108, 110, 111, 112, 113, 113, 112, 110, 109, 110],
-      prices:   [100, 108, 120, 135, 152, 170, 190, 210, 228, 240, 232, 225, 228, 235, 240],
-    };
-    const round = (v) => Math.round(v * 10) / 10;
+  Alpine.data('lendingChart', (config = {}) => ({
+    config,
+    from: Number.isFinite(config.from) ? config.from : 1997,
+    to: Number.isFinite(config.to) ? config.to : 2011,
+    year: Number.isFinite(config.from) ? config.from : 1997,
+    overlay: false,
+    drawn: false,
+    playing: false,
+    _timer: null,
+    compact: false,
+    _ro: null,
+    _winResize: null,
+    ymax: 300,
 
-    return {
-      from, to, n,
-      mid: Math.round((from + to) / 2),
-      // SVG geometry; R is wide enough to hold the end-of-line labels.
-      W: 720, H: 340, L: 44, R: 150, T: 16, B: 30,
-      ymax: 300,
-      drawn: false,
-      overlay: false,
-      toggleOverlay() {
-        this.overlay = !this.overlay;
-        if (this.overlay) this.$store.app.completeMission('money-flows');
-      },
-      series: [
-        { id: 'mortgage', label: 'Mortgage', tone: 'amber', data: DATA.mortgage.slice(0, n) },
-        { id: 'business', label: 'Business', tone: 'green', data: DATA.business.slice(0, n) },
-      ],
-      prices: { label: 'Prices', data: DATA.prices.slice(0, n) },
+    get n() { return this.to - this.from + 1; },
+    get idx() { return Math.max(0, Math.min(this.n - 1, Number(this.year) - this.from)); },
+    get viewW() { return this.compact ? 340 : 720; },
+    get viewH() { return this.compact ? 230 : 330; },
+    get leftPad() { return this.compact ? 34 : 44; },
+    get rightPad() { return this.compact ? 16 : 24; },
+    get topPad() { return 18; },
+    get bottomPad() { return this.compact ? 32 : 34; },
+    get midIndex() { return Math.floor((this.n - 1) / 2); },
+    get mid() { return this.from + this.midIndex; },
+    get yearPresets() { return [this.from, Math.round((this.from + this.to) / 2), this.to]; },
+    get series() {
+      return [
+        { id: 'mortgage', data: this.arr('mortgage') },
+        { id: 'business', data: this.arr('business') },
+      ];
+    },
+    get prices() { return { data: this.arr('prices') }; },
+    get currentValues() {
+      return {
+        mortgage: this.val('mortgage', this.idx),
+        business: this.val('business', this.idx),
+        prices: this.val('prices', this.idx),
+      };
+    },
+    get templateValues() {
+      const m0 = this.val('mortgage', 0);
+      const b0 = this.val('business', 0);
+      const p0 = this.val('prices', 0);
+      return {
+        year: this.year,
+        baseYear: this.from,
+        mortgage: this.currentValues.mortgage,
+        business: this.currentValues.business,
+        prices: this.currentValues.prices,
+        mortgageDelta: this.signed(this.currentValues.mortgage - m0),
+        businessDelta: this.signed(this.currentValues.business - b0),
+        priceDelta: this.signed(this.currentValues.prices - p0),
+      };
+    },
+    get caption() {
+      if (this.year === this.from && !this.playing) return this.config.promptCaption || '';
+      const tpl = this.overlay ? this.config.pricesCaptionTemplate : this.config.captionTemplate;
+      return BankingModel.formatTemplate(tpl, this.templateValues);
+    },
+    get ariaSummary() {
+      const base = BankingModel.formatTemplate(this.config.ariaTemplate, this.templateValues);
+      return this.overlay
+        ? base + BankingModel.formatTemplate(this.config.ariaPricesSuffix, this.templateValues)
+        : base;
+    },
+    get deltaLabel() {
+      return BankingModel.formatTemplate(this.config.deltaLabelTemplate, { baseYear: this.from });
+    },
+    get mortgagePath() { return this.linePath(this.series[0].data.slice(0, this.idx + 1)); },
+    get businessPath() { return this.linePath(this.series[1].data.slice(0, this.idx + 1)); },
+    get pricesPath() { return this.linePath(this.prices.data.slice(0, this.idx + 1)); },
 
-      x(i) { return this.L + (i * (this.W - this.L - this.R)) / (n - 1); },
-      y(v) { return this.T + (1 - v / this.ymax) * (this.H - this.T - this.B); },
+    arr(key) {
+      const a = this.config.data?.[key];
+      return Array.isArray(a) ? a : [];
+    },
+    val(key, i) {
+      const a = this.arr(key);
+      return typeof a[i] === 'number' ? a[i] : 0;
+    },
+    signed(n) { return n > 0 ? `+${n}` : String(n); },
+    kpiVal(key) { return String(this.currentValues[key]); },
+    kpiDelta(key) { return this.signed(this.currentValues[key] - this.val(key, 0)); },
 
-      // Smooth path through the points (quadratic via midpoints).
-      linePath(data) {
-        const pts = data.map((v, i) => [this.x(i), this.y(v)]);
-        if (pts.length < 2) return '';
-        let d = `M${round(pts[0][0])},${round(pts[0][1])}`;
-        for (let i = 1; i < pts.length - 1; i++) {
-          const [x0, y0] = pts[i];
-          const [x1, y1] = pts[i + 1];
-          d += ` Q${round(x0)},${round(y0)} ${round((x0 + x1) / 2)},${round((y0 + y1) / 2)}`;
-        }
-        const [lx, ly] = pts[pts.length - 1];
-        return d + ` L${round(lx)},${round(ly)}`;
-      },
-    };
-  });
-
-  /* ----------------------------------------------------------
-     flowDiagram — Ch.6. Route the $1M: existing house vs. small
-     business. One click routes; clicking the other side reroutes.
-     ---------------------------------------------------------- */
-  Alpine.data('flowDiagram', (config = {}) => ({
-    amount: config.amount ?? 1000000,
-    scenarios: config.scenarios || [],
-    route: null,
-
-    fmt(n) { return '$' + n.toLocaleString('en-US'); },
-
-    choose(id) {
-      this.route = this.route === id ? null : id;
-      if (this.route !== null) this.$store.app.completeMission('the-fix');
+    init() {
+      this.updateGeometry();
+      this.$nextTick(() => {
+        this.updateGeometry();
+        this.drawn = true;
+      });
+      if (typeof ResizeObserver !== 'undefined') {
+        this._ro = new ResizeObserver(() => this.updateGeometry());
+        this._ro.observe(this.$el);
+      } else {
+        this._winResize = () => this.updateGeometry();
+        window.addEventListener('resize', this._winResize);
+      }
+    },
+    updateGeometry() {
+      const w = this.$el?.clientWidth || window.innerWidth;
+      const nextCompact = w < 560;
+      const changed = nextCompact !== this.compact;
+      this.compact = nextCompact;
+      const apply = () => {
+        this.$refs.svg?.setAttribute('viewBox', `0 0 ${this.viewW} ${this.viewH}`);
+      };
+      if (changed) this.$nextTick(apply);
+      else apply();
+    },
+    destroy() {
+      this.pause();
+      if (this._ro) { this._ro.disconnect(); this._ro = null; }
+      if (this._winResize) { window.removeEventListener('resize', this._winResize); this._winResize = null; }
     },
 
-    panelClass(s) {
-      if (this.route === null) return '';
-      return this.route === s.id ? 'flow__panel--active' : 'flow__panel--dim';
+    x(i) {
+      const span = Math.max(1, this.n - 1);
+      return this.leftPad + (i * (this.viewW - this.leftPad - this.rightPad)) / span;
+    },
+    y(v) {
+      const spanY = this.viewH - this.topPad - this.bottomPad;
+      return this.topPad + (1 - v / this.ymax) * spanY;
+    },
+    linePath(data) {
+      const pts = (data || []).map((v, i) => [this.x(i), this.y(v)]);
+      if (!pts.length) return '';
+      const r = (v) => Math.round(v * 10) / 10;
+      let d = `M${r(pts[0][0])},${r(pts[0][1])}`;
+      if (pts.length === 1) return d;
+      for (let i = 1; i < pts.length - 1; i++) {
+        const [x0, y0] = pts[i];
+        const [x1, y1] = pts[i + 1];
+        d += ` Q${r(x0)},${r(y0)} ${r((x0 + x1) / 2)},${r((y0 + y1) / 2)}`;
+      }
+      const [lx, ly] = pts[pts.length - 1];
+      return `${d} L${r(lx)},${r(ly)}`;
+    },
+
+    setYear(value) {
+      const num = Number(value);
+      if (!Number.isFinite(num)) return;
+      this.year = Math.max(this.from, Math.min(this.to, Math.round(num)));
+      if (this.year === this.to) {
+        this.pause();
+        this.$store.app.completeMission('money-flows');
+      }
+    },
+    play() {
+      if (this.playing) { this.pause(); return; }
+      if (this.$store.app.reducedMotion()) {
+        this.pause();
+        this.setYear(this.to);
+        return;
+      }
+      if (this.year >= this.to) this.year = this.from;
+      this.playing = true;
+      this._timer = setInterval(() => {
+        this.setYear(this.year + 1);
+      }, 450);
+    },
+    pause() {
+      if (this._timer) clearInterval(this._timer);
+      this._timer = null;
+      this.playing = false;
+    },
+    toggleOverlay() { this.overlay = !this.overlay; },
+    onGlobalReset() {
+      this.pause();
+      this.year = this.from;
+      this.overlay = false;
+    },
+  }));
+
+  /* ----------------------------------------------------------
+     flowDiagram - Ch.6 credit allocation exploration.
+     Local state is businessShare and which scenario routes tested.
+     ---------------------------------------------------------- */
+  Alpine.data('flowDiagram', (config = {}) => ({
+    config,
+    amount: Number.isFinite(config.amount) && config.amount > 0 ? config.amount : 1000000,
+    initialShare: typeof config.businessShare === 'number' ? config.businessShare : 50,
+    businessShare: typeof config.businessShare === 'number' ? config.businessShare : 50,
+    tested: {},
+
+    get scenarios() { return this.config.scenarios || []; },
+    get presets() { return this.config.presets || []; },
+    get jobsPerMillion() {
+      return Number.isFinite(this.config.jobsPerMillion) ? this.config.jobsPerMillion : 10;
+    },
+    get pressureLabels() { return this.config.pressureLabels || {}; },
+    get alloc() {
+      return BankingModel.allocationView(this.businessShare, this.amount, this.jobsPerMillion);
+    },
+    get statusText() {
+      const a = this.alloc;
+      return BankingModel.formatTemplate(this.config.srStatusTemplate, {
+        businessPct: a.businessShare,
+        housePct: a.houseShare,
+        businessAmount: this.fmt(a.businessAmount),
+        houseAmount: this.fmt(a.houseAmount),
+        jobs: a.illustrativeJobs,
+      });
+    },
+    get shareOutput() {
+      return BankingModel.formatTemplate(this.config.shareOutputTemplate, {
+        businessPct: this.alloc.businessShare,
+        housePct: this.alloc.houseShare,
+      });
+    },
+
+    fmt(n) {
+      const v = typeof n === 'number' && Number.isFinite(n) ? n : 0;
+      return '$' + v.toLocaleString('en-US');
+    },
+    choosePreset(preset) {
+      if (!preset) return;
+      this.setShare(preset.share);
+      if (preset.id && this.scenarios.some((s) => s.id === preset.id)) {
+        this.tested = { ...this.tested, [preset.id]: true };
+        this.checkComplete();
+      }
+    },
+    isPreset(p) { return !!p && this.businessShare === p.share; },
+    setShare(value) {
+      const n = Number(value);
+      if (!Number.isFinite(n)) return;
+      this.businessShare = Math.max(0, Math.min(100, Math.round(n)));
+      const next = { ...this.tested };
+      if (this.businessShare === 0) next['existing-house'] = true;
+      if (this.businessShare === 100) next['small-business'] = true;
+      this.tested = next;
+      this.checkComplete();
+    },
+    scenarioView(s) {
+      const a = this.alloc;
+      const isBusiness = s.side === 'business';
+      return {
+        ...a,
+        amount: isBusiness ? a.businessAmount : a.houseAmount,
+        indicatorLabel: isBusiness ? (this.config.illustrativeJobsLabel || '') : (this.config.pricePressureLabel || ''),
+        indicatorValue: isBusiness ? `~${a.illustrativeJobs}` : (this.pressureLabels[a.pressureKey] || ''),
+      };
+    },
+    checkComplete() {
+      if (this.tested['existing-house'] && this.tested['small-business']) {
+        this.$store.app.completeMission('the-fix');
+      }
+    },
+    onGlobalReset() {
+      this.businessShare = this.initialShare;
+      this.tested = {};
     },
   }));
 

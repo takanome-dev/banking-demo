@@ -412,7 +412,7 @@ Run all Go/Node tests and `gofmt`, `go vet`, then commit/push checkpoint 3 (`fea
 - `lendingChart(config)` local state: `year`, `overlay`, `drawn`, `playing`, `_timer`, `compact`. Methods: `init()` (ResizeObserver on root container or window resize fallback), `destroy()`, `x(i)`, `y(v)`, `linePath(data)`, `setYear(value)`, `play()`, `pause()`, `toggleOverlay()`. Getters: `idx`, `viewW`, `viewH`, `leftPad`, `rightPad`, `topPad`, `bottomPad`, `currentValues` (`{ mortgage, business, prices }`), `caption`, `canPause` or `playing`. Store completion call `$store.app.completeMission('money-flows')` when `year === this.to` via user action.
 - `flowDiagram(config)` local state: `businessShare` (initial config value, default 50), `tested` (`{}` route id -> true). Methods: `choosePreset(preset)`, `setShare(value)`, `scenarioView(s)` (combines `allocationView` and scenario fields). Getter `statusText` short polite summary. Store completion `completeMission('the-fix')` only when both scenario IDs tested.
 
-- [ ] **Step 1: Write failing tests for chart config schema and flow config schema plus `formatTemplate` edge cases.**
+- [x] **Step 1: Write failing tests for chart config schema and flow config schema plus `formatTemplate` edge cases.**
   - Go `TestFlowExplorationConfigs`:
     - Ch.5 has `prediction` `id: "flows-prediction"` with no `missionId` (chart mastery owns mission) before `chart`; chart has `afterPrediction: "flows-prediction"` or paragraph after? Choose flow sequence: prediction first, chart after prediction revealed (`afterPrediction: "flows-prediction"`), summary paragraph after chart also `afterPrediction: "flows-prediction"`. Validate `chart.config.data.mortgage`, `.business`, `.prices` each length `to - from + 1`, numbers >= 0, `jobs` not relevant. Assert non-empty `playLabel`, `pauseLabel`, `scrubLabel`, `overlayShowLabel`, `overlayHideLabel`, `promptCaption`, `captionTemplate`, `pricesCaptionTemplate`, `pressureNotUsed` none.
     - Ch.6 has `prediction` `id: "fix-prediction"` before `flow` with no `missionId`; `flow` and its bank-incentive paragraph have `afterPrediction: "fix-prediction"`. Validate `flow.config` has `amount`, `jobsPerMillion`, `businessShare`, `presets` (3 entries, includes shares 0 and 100 with `id` matching scenario IDs for extremes), `pressureLabels` keys `high`, `medium`, `low`, and two `scenarios` each with `label`, `tone`, `incentive`, and >=3 `points`.
@@ -420,7 +420,7 @@ Run all Go/Node tests and `gofmt`, `go vet`, then commit/push checkpoint 3 (`fea
 
 Run failing Go tests before JSON changes and record failure output.
 
-- [ ] **Step 2: Update JSON Ch.5 and Ch.6 and run schema tests GREEN.**
+- [x] **Step 2: Update JSON Ch.5 and Ch.6 and run schema tests GREEN.**
 
 - Ch.5 `flows-prediction`:
   - Prompt: `Banks create deposits when they lend. What actually constrains how much credit they create and where it goes?`
@@ -438,7 +438,7 @@ Run failing Go tests before JSON changes and record failure output.
 
 Run Go and Node tests to confirm green.
 
-- [ ] **Step 3: Implement chart template and controller, test browser behavior and responsive layout.**
+- [x] **Step 3: Implement chart template and controller, test browser behavior and responsive layout.**
 
 SVG requirements:
 - Keep no `<template>` inside `<svg>` comment.
@@ -460,7 +460,7 @@ Compact geometry:
 Browser RED then GREEN checks:
 - Before M4 code, pressing year range input does not exist. After implementation: at Ch.5 prediction reveal, chart shows 1997 baseline values and `promptCaption`, not conclusion. Moving range input to 2011 updates KPI values to 280/110 and prices to 240 once overlay toggled, updates conclusion caption, marks `money-flows` mastered, and never leaves `2011` offscreen. At 360px `.chart__scroll.scrollWidth <= clientWidth + 1`, SVG `viewBox` width is 340, `document.documentElement.scrollWidth <= innerWidth`, and chart KPI values visible without horizontal scroll. Play under emulated `prefers-reduced-motion: reduce` sets year to 2011 immediately with no interval. Normal Play advances year and Pause stops advancing after 1s.
 
-- [ ] **Step 4: Implement allocation flow template and controller, test two-click mastery.**
+- [x] **Step 4: Implement allocation flow template and controller, test two-click mastery.**
 
 Markup:
 - Split bar `.flow__bar` with housing segment width `houseShare%` and business segment width `businessShare%` (`data-tone` amber/green, labels visible above or legend below).

@@ -384,3 +384,185 @@ func findTAccountIndex(ch testChapter) (testBlock, int, bool) {
 	}
 	return testBlock{}, -1, false
 }
+
+func TestFlowExplorationConfigs(t *testing.T) {
+	byID, _ := loadTestChapters(t)
+
+	// Chapter 5: flows-prediction gates chart and summary paragraph; chart owns mastery.
+	ch5 := byID["money-flows"]
+	fp, fpIdx, ok := findBlockByPredictionID(ch5, "flows-prediction")
+	if !ok {
+		t.Fatal("money-flows is missing flows-prediction")
+	}
+	validatePredictionConfig(t, fp)
+	if _, hasMission := fp.Config["missionId"]; hasMission {
+		t.Error("flows-prediction must not have missionId (chart owns money-flows mastery)")
+	}
+	if fpIdx != 0 {
+		t.Errorf("flows-prediction should be first block in Ch.5, got index %d", fpIdx)
+	}
+	chartIdx := -1
+	for i, b := range ch5.Blocks {
+		if b.Type == "chart" {
+			chartIdx = i
+		}
+		if i > fpIdx && b.AfterPrediction != "flows-prediction" {
+			t.Errorf("Ch.5 block %d (%s) must have afterPrediction flows-prediction", i, b.Type)
+		}
+	}
+	if chartIdx < 0 || chartIdx < fpIdx {
+		t.Fatalf("chart must follow flows-prediction, got chartIdx=%d fpIdx=%d", chartIdx, fpIdx)
+	}
+	chartCfg := ch5.Blocks[chartIdx].Config
+	from, okFrom := chartCfg["from"].(float64)
+	to, okTo := chartCfg["to"].(float64)
+	if !okFrom || !okTo || to <= from {
+		t.Fatalf("invalid chart from/to: %v / %v", chartCfg["from"], chartCfg["to"])
+	}
+	wantLen := int(to - from + 1)
+	data, ok := chartCfg["data"].(map[string]any)
+	if !ok {
+		t.Fatal("chart.config.data map is missing")
+	}
+	for _, key := range []string{"mortgage", "business", "prices"} {
+		arr, ok := data[key].([]any)
+		if !ok || len(arr) != wantLen {
+			t.Errorf("chart data.%s must have length %d, got %v", key, wantLen, data[key])
+			continue
+		}
+		for i, raw := range arr {
+			n, ok := raw.(float64)
+			if !ok || n < 0 {
+				t.Errorf("chart data.%s[%d] must be non-negative number, got %v", key, i, raw)
+			}
+		}
+	}
+	for _, key := range []string{
+		"title", "unit", "mortgageLabel", "businessLabel", "pricesLabel", "deltaLabelTemplate",
+		"playLabel", "pauseLabel", "scrubLabel", "overlayShowLabel", "overlayHideLabel",
+		"presetYearsLabel", "promptCaption", "captionTemplate", "pricesCaptionTemplate",
+		"ariaTemplate", "ariaPricesSuffix",
+	} {
+		if strings.TrimSpace(stringField(chartCfg, key)) == "" {
+			t.Errorf("chart.config missing %s", key)
+		}
+	}
+	for _, tok := range []string{"{year}", "{mortgage}", "{mortgageDelta}", "{business}", "{businessDelta}"} {
+		if !strings.Contains(stringField(chartCfg, "captionTemplate"), tok) {
+			t.Errorf("chart captionTemplate missing token %s", tok)
+		}
+	}
+	for _, tok := range []string{"{prices}", "{priceDelta}"} {
+		if !strings.Contains(stringField(chartCfg, "pricesCaptionTemplate"), tok) {
+			t.Errorf("chart pricesCaptionTemplate missing token %s", tok)
+		}
+	}
+
+	// Chapter 6: fix-prediction gates flow and incentive paragraph; presets drive two-click mastery.
+	ch6 := byID["the-fix"]
+	xp, xpIdx, ok := findBlockByPredictionID(ch6, "fix-prediction")
+	if !ok {
+		t.Fatal("the-fix is missing fix-prediction")
+	}
+	validatePredictionConfig(t, xp)
+	if _, hasMission := xp.Config["missionId"]; hasMission {
+		t.Error("fix-prediction must not have missionId (flow exploration owns the-fix mastery)")
+	}
+	if xpIdx != 0 {
+		t.Errorf("fix-prediction should be first block in Ch.6, got index %d", xpIdx)
+	}
+	flowIdx := -1
+	for i, b := range ch6.Blocks {
+		if b.Type == "flow" {
+			flowIdx = i
+		}
+	}
+	if flowIdx < 0 || flowIdx != xpIdx+1 {
+		t.Fatalf("flow must immediately follow fix-prediction, got flowIdx=%d xpIdx=%d", flowIdx, xpIdx)
+	}
+	if flowIdx+1 >= len(ch6.Blocks) || ch6.Blocks[flowIdx+1].Type != "paragraph" ||
+		ch6.Blocks[flowIdx+1].AfterPrediction != "fix-prediction" {
+		t.Error("bank-incentive paragraph immediately after flow must have afterPrediction fix-prediction")
+	}
+	if ch6.Blocks[flowIdx].AfterPrediction != "fix-prediction" {
+		t.Error("flow block must have afterPrediction fix-prediction")
+	}
+	flowCfg := ch6.Blocks[flowIdx].Config
+	for _, key := range []string{"amount", "jobsPerMillion"} {
+		if v, ok := flowCfg[key].(float64); !ok || v <= 0 {
+			t.Errorf("flow.config %s must be positive number, got %v", key, flowCfg[key])
+		}
+	}
+	if bs, ok := flowCfg["businessShare"].(float64); !ok || bs < 0 || bs > 100 {
+		t.Errorf("flow.config businessShare must be 0..100 number, got %v", flowCfg["businessShare"])
+	}
+	for _, key := range []string{
+		"allocationLabel", "businessShareLabel", "housingShareLabel", "pricePressureLabel",
+		"illustrativeJobsLabel", "fullAmountNote", "incentiveLabel", "scenarioNote",
+		"srStatusTemplate", "presetLabel", "allocatedLabel", "shareOutputTemplate", "completeNote",
+	} {
+		if strings.TrimSpace(stringField(flowCfg, key)) == "" {
+			t.Errorf("flow.config missing %s", key)
+		}
+	}
+	pressure, ok := flowCfg["pressureLabels"].(map[string]any)
+	if !ok {
+		t.Error("flow.config pressureLabels map missing")
+	} else {
+		for _, k := range []string{"high", "medium", "low"} {
+			if strings.TrimSpace(stringField(pressure, k)) == "" {
+				t.Errorf("pressureLabels missing %s", k)
+			}
+		}
+	}
+	presets, ok := flowCfg["presets"].([]any)
+	if !ok || len(presets) != 3 {
+		t.Fatalf("flow.config presets must have 3 entries, got %v", flowCfg["presets"])
+	}
+	scenarios, ok := flowCfg["scenarios"].([]any)
+	if !ok || len(scenarios) != 2 {
+		t.Fatalf("flow.config scenarios must have 2 entries, got %v", flowCfg["scenarios"])
+	}
+	scenarioIDs := map[string]bool{}
+	for i, raw := range scenarios {
+		s, ok := raw.(map[string]any)
+		if !ok {
+			t.Errorf("scenario %d invalid", i)
+			continue
+		}
+		id := stringField(s, "id")
+		scenarioIDs[id] = true
+		for _, key := range []string{"id", "label", "tone", "side", "incentive"} {
+			if strings.TrimSpace(stringField(s, key)) == "" {
+				t.Errorf("scenario %d missing %s", i, key)
+			}
+		}
+		pts, _ := s["points"].([]any)
+		if len(pts) < 3 {
+			t.Errorf("scenario %s needs >=3 points, got %d", id, len(pts))
+		}
+	}
+	sawZeroScenarioPreset := false
+	sawHundredScenarioPreset := false
+	for i, raw := range presets {
+		p, ok := raw.(map[string]any)
+		if !ok {
+			t.Errorf("preset %d invalid", i)
+			continue
+		}
+		id := stringField(p, "id")
+		share, _ := p["share"].(float64)
+		if id == "" || strings.TrimSpace(stringField(p, "label")) == "" {
+			t.Errorf("preset %d missing id or label", i)
+		}
+		if share == 0 && scenarioIDs[id] {
+			sawZeroScenarioPreset = true
+		}
+		if share == 100 && scenarioIDs[id] {
+			sawHundredScenarioPreset = true
+		}
+	}
+	if !sawZeroScenarioPreset || !sawHundredScenarioPreset {
+		t.Error("presets must include share 0 and share 100 whose ids match scenario IDs")
+	}
+}
