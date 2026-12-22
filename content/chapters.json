@@ -803,5 +803,414 @@
       ],
       "source": "Source video; further reading linked"
     }
-  ]
+  ],
+  "story": {
+    "ui": {
+      "bookTitle": "The Invisible Mint",
+      "eyebrow": "AN ENQUIRY IN SEVEN PLATES",
+      "heroTitle": "The money in your account was never printed.",
+      "heroSubtitle": "Most money is neither paper nor coin. It is a line on a bank's ledger, written when a loan begins and rubbed out when a loan dies. Scroll slowly and watch the ink appear.",
+      "enterSoundLabel": "Begin with sound",
+      "enterQuietLabel": "Read in silence",
+      "scrollHintLabel": "Scroll to turn the first page",
+      "soundOnLabel": "Sound on",
+      "soundOffLabel": "Sound off",
+      "soundHintLabel": "A live synthesized drone and chimes. Never plays unless you ask.",
+      "platePrefix": "Plate",
+      "prologueLabel": "Prologue",
+      "stepCounterTemplate": "Plate {numeral} - Note {step} of {total}",
+      "progressAriaLabel": "Reading progress through the seven plates",
+      "returnTopLabel": "Return to the first page",
+      "soundActionPlaying": "Mute ambient sound",
+      "soundActionIdle": "Play ambient sound",
+      "loadingLabel": "Preparing the ink..."
+    },
+    "plates": [
+      {
+        "id": "cash-and-ink",
+        "kind": "cashInk",
+        "numeral": "I",
+        "label": "Cash and ink",
+        "title": "Three percent paper. Ninety-seven percent ink.",
+        "kicker": "I - The shape of money",
+        "marginNote": "Source: Where Does Money Come From? (NEF, 2011); survey figure cited in source video.",
+        "steps": [
+          {
+            "tag": "Note 1",
+            "text": "Hold a note or a coin to the light. It feels like money itself. Yet in a modern banking system like the UK, physical cash is estimated to be only about 3% of all money.",
+            "caption": "Notes and coins: roughly 3% of the money supply."
+          },
+          {
+            "tag": "Note 2",
+            "text": "The other 97% is not stored in a vault. It lives on the ledgers of commercial banks: numbers written beside names, kept by computer rather than printing press.",
+            "caption": "Money in bank accounts: roughly 97%."
+          },
+          {
+            "tag": "Note 3",
+            "text": "When you pay for bread, no banknote travels. One line in your account falls and another line rises on the baker's page. Money moves by rewriting both sides at once.",
+            "caption": "Try the payment button on the plate to watch two lines change together."
+          }
+        ]
+      },
+      {
+        "id": "birth-of-money",
+        "kind": "birth",
+        "numeral": "II",
+        "label": "The birth of money",
+        "title": "A loan writes money into being.",
+        "kicker": "II - Creation on two pages",
+        "marginNote": "Source: Bank of England, Money creation in the modern economy (2014). Whole-system balance sheet view for a $10,000 loan.",
+        "steps": [
+          {
+            "tag": "Note 1",
+            "text": "A baker asks a bank for $10,000 to buy a second oven. She expects the bank to find someone else's savings first. Look at the ledger instead: before approval, nothing is there.",
+            "caption": "Before approval: no loan asset, no new deposit money."
+          },
+          {
+            "tag": "Note 2",
+            "text": "The clerk approves and writes two lines at the same moment. On one side, a $10,000 loan asset belonging to the bank. On the other, $10,000 of new deposit money belonging to the bakery.",
+            "caption": "Two entries appear together: +$10,000 on each side."
+          },
+          {
+            "tag": "Note 3",
+            "text": "She spends it at the mill. Her balance falls by $10,000 and the miller's rises by the same sum. New money is not uncreated by spending. It changes hands and stays in the world.",
+            "caption": "Spending moves where the deposit sits. Total created stays +$10,000."
+          }
+        ]
+      },
+      {
+        "id": "behind-the-curtain",
+        "kind": "journey",
+        "numeral": "III",
+        "label": "Behind the curtain",
+        "title": "When two banks face each other.",
+        "kicker": "III - What settles behind the curtain",
+        "marginNote": "Source: Bank of England (2014). Banks settle interbank obligations using central-bank reserves and face liquidity constraints.",
+        "steps": [
+          {
+            "tag": "Note 1",
+            "text": "Suppose the miller banks somewhere else. The instant the bakery pays him, his $10,000 deposit now belongs to Second Bank, and First Bank owes Second Bank.",
+            "caption": "A deposit moved between two different banks."
+          },
+          {
+            "tag": "Note 2",
+            "text": "Behind the curtain, banks settle what they owe each other with reserve balances at the central bank. A single bank cannot write endless promises and ignore the coach carrying settlement.",
+            "caption": "A settlement coach carries real reserves from First Bank to Second Bank."
+          },
+          {
+            "tag": "Note 3",
+            "text": "Look back at the whole system from above, though. One bank's customer lost a deposit and another bank's customer gained it. Across all banks together, public money still stands $10,000 higher.",
+            "caption": "Aggregate public deposit money stays +$10,000, even as it travels."
+          }
+        ]
+      },
+      {
+        "id": "the-delete-key",
+        "kind": "erasure",
+        "numeral": "IV",
+        "label": "The delete key",
+        "title": "Repayment rubs the ink away.",
+        "kicker": "IV - How money dies",
+        "marginNote": "Source: Bank of England (2014). Principal repayment reduces both loan assets and deposit liabilities; interest remains as bank income.",
+        "steps": [
+          {
+            "tag": "Note 1",
+            "text": "Years pass. The bakery's second oven paid for itself, and now the $10,000 loan comes due. You might imagine those notes returning to a vault to be counted. Watch the pages instead.",
+            "caption": "Before repayment: loan asset and deposit liability both stand at $10,000."
+          },
+          {
+            "tag": "Note 2",
+            "text": "Turn the key. Two matching strokes cross out the principal. The loan asset shrinks by $10,000 and the deposit shrinks beside it. Principal money does not pile up anywhere. It disappears.",
+            "caption": "Principal deleted: both entries struck and new deposit money back to $0."
+          },
+          {
+            "tag": "Note 3",
+            "text": "Only one thing stays on the page: $2,000 of interest. Interest does not cancel the loan. It is the bank's income, kept to pay wages and costs and reward its owners.",
+            "caption": "Interest remains: +$2,000 of bank income, separate from principal."
+          }
+        ]
+      },
+      {
+        "id": "the-river-of-credit",
+        "kind": "river",
+        "numeral": "V",
+        "label": "The river of credit",
+        "title": "New money is a river with a course.",
+        "kicker": "V - Where the current runs",
+        "marginNote": "Illustrative lending index (1997 = 100) after NEF and Bank of England patterns, following the walkthrough dataset.",
+        "steps": [
+          {
+            "tag": "Note 1",
+            "text": "If banks create money by lending, then credit never falls like neutral rain over the whole economy. It runs in channels. In 1997, two channels began at the same mark: an index of 100.",
+            "caption": "1997: mortgage and business indices both start at 100."
+          },
+          {
+            "tag": "Note 2",
+            "text": "By 2004 the river had bent hard toward property. Mortgage lending had swollen to an index of 225, while business lending barely widened past 111.",
+            "caption": "2004: mortgage index 225 versus business index 111."
+          },
+          {
+            "tag": "Note 3",
+            "text": "By 2011 the gap was plain to see: mortgage credit at 280 against business lending at 110. When new money pours into assets that already exist, their prices climb with it.",
+            "caption": "2011: mortgage 280, business 110, and house prices at 240."
+          }
+        ]
+      },
+      {
+        "id": "two-destinations",
+        "kind": "destinations",
+        "numeral": "VI",
+        "label": "Two destinations",
+        "title": "Two loans, two worlds built.",
+        "kicker": "VI - What credit chooses",
+        "marginNote": "Illustrative $1,000,000 credit pool. Job counts are illustrative scale figures from the walkthrough, not forecasts.",
+        "steps": [
+          {
+            "tag": "Note 1",
+            "text": "Lend the same $1,000,000 into a neighborhood of houses that already exist. Not one new room is built. Only the bids rise, and with them the price of every roof.",
+            "caption": "All $1M to existing housing: price pressure runs high."
+          },
+          {
+            "tag": "Note 2",
+            "text": "Now tip half toward a small bakery. Half of the pool still chases old walls, but the other half buys ovens, flour, and wages. Two different stories happen at once.",
+            "caption": "Half and half: $500,000 to housing and $500,000 to business."
+          },
+          {
+            "tag": "Note 3",
+            "text": "Tilt it all toward enterprise and the balance swings the other way. The money buys tools, stock, and hands at work. Credit creation decides which of these worlds gets made.",
+            "caption": "All $1M to business: the full pool builds capacity and work."
+          }
+        ]
+      },
+      {
+        "id": "stored-time",
+        "kind": "time",
+        "numeral": "VII",
+        "label": "Stored time",
+        "title": "Money is stored time.",
+        "kicker": "VII - The circle closes",
+        "marginNote": "Credit writes claims on future income into the present. What that credit builds determines whether the promise holds.",
+        "steps": [
+          {
+            "tag": "Note 1",
+            "text": "Strip away the columns and seals. An hour of your life leaves you, and in return you take a number. You trust that the number will still buy bread when you are hungry.",
+            "caption": "Every balance is a claim carried across time."
+          },
+          {
+            "tag": "Note 2",
+            "text": "When a bank writes a loan, it writes a claim on future work into today's ledger. Money is stored time: hours of milling, baking, building, and caring, kept in ink until someone calls on them.",
+            "caption": "A loan reaches forward to tomorrow's work."
+          },
+          {
+            "tag": "Note 3",
+            "text": "So the next time a balance rises or falls, remember: it is neither magic nor metal. It is a living story of promises, ledgers, and human hours. Now you know who holds the pen.",
+            "caption": "Creation is bookkeeping. Direction is a choice. Value rests on real work."
+          }
+        ]
+      }
+    ],
+    "cashInk": {
+      "cashLabel": "Notes and coins",
+      "cashPct": "3%",
+      "bankMoneyLabel": "Money in bank accounts",
+      "bankMoneyPct": "97%",
+      "ledgerTitle": "COMMERCIAL BANK LEDGER",
+      "holderHeader": "Account holder",
+      "balanceHeader": "Balance",
+      "paymentButtonLabel": "Pay the baker $12",
+      "undoPaymentLabel": "Undo the payment",
+      "paymentHintLabel": "Click the plate button to send a payment from your account to the baker's.",
+      "paymentNoteTemplate": "You sent $12 to the baker. Your line moved by {youDelta}. The baker's line moved by {bakerDelta}. Total across accounts: {total} (unchanged).",
+      "accounts": [
+        {
+          "name": "You",
+          "start": 1200
+        },
+        {
+          "name": "The baker",
+          "start": 850
+        },
+        {
+          "name": "A neighbour",
+          "start": 640
+        }
+      ],
+      "paymentAmount": 12
+    },
+    "birth": {
+      "assetsHeading": "LOANS ON BANK BOOKS",
+      "assetsSub": "Asset for the bank",
+      "liabilitiesHeading": "PUBLIC DEPOSIT ACCOUNTS",
+      "liabilitiesSub": "Liability of the bank",
+      "loanEntryLabel": "Bakery loan contract",
+      "depositEntryLabel": "Bakery deposit",
+      "netLabel": "Change from this loan",
+      "createdLabel": "NEW PUBLIC DEPOSIT MONEY",
+      "borrowerLabel": "Bakery account",
+      "sellerLabel": "Miller account",
+      "approveLabel": "Approve the loan",
+      "spendLabel": "Spend at the mill",
+      "resetLabel": "Wipe clean",
+      "noteIdle": "Blank pages. Nothing lent yet, nothing created.",
+      "noteApproved": "Approved. Both entries written at once; the deposit sits in the bakery's account.",
+      "noteSpent": "Spent at the mill. Deposit moved to the seller; total public deposit money is unchanged.",
+      "principal": 10000,
+      "interest": 2000
+    },
+    "journey": {
+      "bankALabel": "FIRST BANK",
+      "bankBLabel": "SECOND BANK",
+      "millerLabel": "MILL",
+      "depositsLabel": "Customer deposits",
+      "coachLabel": "RESERVE SETTLEMENT",
+      "totalLabel": "TOTAL PUBLIC DEPOSIT MONEY",
+      "sendLabel": "Send the settlement coach",
+      "recallLabel": "Recall the coach",
+      "bankADepositLabel": "First Bank customer deposits",
+      "bankBDepositLabel": "Second Bank customer deposits",
+      "noteHint": "Scroll through the notes, or click the settlement button to send the reserve coach yourself.",
+      "principal": 10000
+    },
+    "erasure": {
+      "loanEntryLabel": "Loan contract remaining",
+      "depositEntryLabel": "Deposit money on public accounts",
+      "interestBoxLabel": "INTEREST KEPT AS BANK INCOME",
+      "deletedStamp": "DELETED",
+      "keyButtonLabel": "Turn the principal key",
+      "interestButtonLabel": "Collect the interest",
+      "replayButtonLabel": "Lend again",
+      "principalCaption": "Principal cancelled",
+      "noteIdle": "Both entries intact. The loan is alive and $10,000 of deposit money is out in the world.",
+      "noteDeleted": "Principal crossed out. Matching asset and liability lines shrink together to $0.",
+      "noteInterest": "Interest stays behind as income. Paying interest does not recreate principal.",
+      "principal": 10000,
+      "interest": 2000
+    },
+    "river": {
+      "mortgageLabel": "Mortgage credit",
+      "businessLabel": "Business lending",
+      "pricesLabel": "House price path",
+      "yearLabel": "Year",
+      "indexBaseLabel": "Index, 1997 = 100",
+      "sourceLabel": "Bank credit",
+      "mortgageEndLabel": "Existing homes",
+      "businessEndLabel": "Small businesses",
+      "toggleOverlayLabel": "Toggle house price path",
+      "preset1997Label": "1997",
+      "preset2004Label": "2004",
+      "preset2011Label": "2011",
+      "series": {
+        "from": 1997,
+        "to": 2011,
+        "mortgage": [
+          100,
+          112,
+          128,
+          145,
+          165,
+          185,
+          205,
+          225,
+          240,
+          255,
+          265,
+          270,
+          272,
+          275,
+          280
+        ],
+        "business": [
+          100,
+          102,
+          104,
+          105,
+          107,
+          108,
+          110,
+          111,
+          112,
+          113,
+          113,
+          112,
+          110,
+          109,
+          110
+        ],
+        "prices": [
+          100,
+          108,
+          120,
+          135,
+          152,
+          170,
+          190,
+          210,
+          228,
+          240,
+          232,
+          225,
+          228,
+          235,
+          240
+        ]
+      }
+    },
+    "destinations": {
+      "amount": 1000000,
+      "jobsPerMillion": 10,
+      "housingLabel": "Existing house",
+      "businessLabel": "Small business",
+      "housePresetLabel": "All to housing",
+      "splitPresetLabel": "Half and half",
+      "businessPresetLabel": "All to business",
+      "sliderLabel": "Share of pool to business",
+      "allocatedLabel": "Allocated from this pool",
+      "pressureLabel": "Pressure on home prices",
+      "pressureLabels": {
+        "high": "High",
+        "medium": "Medium",
+        "low": "Low"
+      },
+      "jobsLabel": "Illustrative jobs supported",
+      "houseNote": "Bids on what already stands.",
+      "businessNote": "Builds ovens, stock, and work."
+    },
+    "time": {
+      "hoursLabel": "Human hours",
+      "promiseLabel": "Ledger promise",
+      "worldLabel": "Things built",
+      "centerWord": "TIME",
+      "outerLegend": "HOURS TRADED FOR NUMBERS",
+      "innerLegend": "NUMBERS TRADED BACK FOR BREAD"
+    },
+    "epilogue": {
+      "eyebrow": "THE LAST PAGE",
+      "headline": "You now know who holds the pen.",
+      "body": "Money is not a pile of pebbles locked in a mountain, nor ink without limits. It is written into being by loans, rubbed out by repayment, and guided by where credit chooses to run.",
+      "points": [
+        {
+          "numeral": "01",
+          "title": "Most money is ledger ink",
+          "text": "Roughly 97% of money in a modern banking system is deposit money on bank books, not notes or coins."
+        },
+        {
+          "numeral": "02",
+          "title": "Loans write it; repayment erases it",
+          "text": "A new loan writes matching asset and liability lines. Repaying principal deletes both; interest stays as income."
+        },
+        {
+          "numeral": "03",
+          "title": "Where it flows shapes the world",
+          "text": "Credit aimed at existing homes bids up prices. Credit aimed at enterprise builds tools, capacity, and work."
+        }
+      ],
+      "sourcesHeading": "Sources and margin notes",
+      "sources": [
+        "Bank of England, Money creation in the modern economy (2014): deposit creation, settlement, principal deletion, and interest.",
+        "Where Does Money Come From? (NEF, 2011) and the survey figure cited in the source video for the roughly 97% deposit share.",
+        "Based on \"If you Don't Understand CREDIT, You Don't Understand Money\" - LITTLE BIT BETTER."
+      ],
+      "colophonText": "Experimental storytelling edition. Built with Go (stdlib), Alpine.js, hand-drawn SVG, and live Web Audio synthesis. No audio files, webfonts, images, or tracking."
+    }
+  }
 }
