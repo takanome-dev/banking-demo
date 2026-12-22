@@ -10,6 +10,7 @@ import (
 
 type testBlock struct {
 	Type            string         `json:"type"`
+	Text            string         `json:"text"`
 	AfterPrediction string         `json:"afterPrediction"`
 	AfterMission    string         `json:"afterMission"`
 	Config          map[string]any `json:"config"`
@@ -134,9 +135,113 @@ func TestSharedUILabels(t *testing.T) {
 		"missionsLabel", "resetLabel", "masteredSuffix", "notMasteredSuffix",
 		"showAnswerLabel", "retryLabel", "practiceLabel", "predictedTag", "answerTag",
 		"statusReady", "statusWrong", "statusSolved", "statusRevealed", "mythBackLabel", "panelPrefix",
+		"introLabel", "chapterPrefix",
 	} {
 		if strings.TrimSpace(stringField(ui, key)) == "" {
 			t.Errorf("ui.%s is missing or empty", key)
 		}
+	}
+}
+
+func TestHookPredictionGating(t *testing.T) {
+	byID, _ := loadTestChapters(t)
+	ch := byID["the-hook"]
+	pb, idx, ok := findBlockByPredictionID(ch, "hook-prediction")
+	if !ok {
+		t.Fatal("the-hook is missing hook-prediction")
+	}
+	validatePredictionConfig(t, pb)
+	if stringField(pb.Config, "missionId") != "the-hook" {
+		t.Errorf("hook-prediction missionId = %v, want the-hook", pb.Config["missionId"])
+	}
+	if idx != 1 || ch.Blocks[0].Type != "typewriter" {
+		t.Fatalf("typewriter should stay first and prediction second, got %+v", ch.Blocks)
+	}
+	twCfg := ch.Blocks[0].Config
+	if stringField(twCfg, "skipLabel") == "" || stringField(twCfg, "replayLabel") == "" {
+		t.Error("typewriter config needs skipLabel and replayLabel in JSON")
+	}
+	copyCount := 0
+	for _, b := range ch.Blocks[idx+1:] {
+		if b.Type != "paragraph" && b.Type != "quote" {
+			t.Errorf("unexpected block type after hook prediction: %s", b.Type)
+			continue
+		}
+		copyCount++
+		if b.AfterPrediction != "hook-prediction" {
+			t.Errorf("block %s must have afterPrediction hook-prediction", b.Type)
+		}
+	}
+	if copyCount < 2 {
+		t.Errorf("expected sourced explanation blocks after hook prediction, got %d", copyCount)
+	}
+}
+
+func TestKindsPredictionFirst(t *testing.T) {
+	byID, _ := loadTestChapters(t)
+	ch := byID["three-kinds"]
+	if len(ch.Blocks) == 0 || ch.Blocks[0].Type != "prediction" {
+		t.Fatal("three-kinds must start its blocks with prediction before creator copy")
+	}
+	pb := ch.Blocks[0]
+	validatePredictionConfig(t, pb)
+	if stringField(pb.Config, "id") != "kinds-prediction" || stringField(pb.Config, "missionId") != "three-kinds" {
+		t.Errorf("unexpected Ch.1 prediction config ids: %+v", pb.Config)
+	}
+	if !strings.Contains(stringField(pb.Config, "revealText"), "84%") {
+		t.Error("kinds-prediction revealText should contain the 84% survey note")
+	}
+	for _, b := range ch.Blocks {
+		if b.Type == "poll" {
+			t.Error("legacy poll block should be removed in favor of prediction")
+		}
+		if b.Type == "ratioBar" {
+			if stringField(b.Config, "idleNote") == "" {
+				t.Error("ratioBar config needs idleNote label in JSON")
+			}
+		}
+		if (b.Type == "ratioBar" || b.Type == "stat" || b.Type == "paragraph") && b.AfterPrediction != "kinds-prediction" {
+			t.Errorf("three-kinds %s block must have afterPrediction kinds-prediction", b.Type)
+		}
+	}
+}
+
+func TestMythPredictionOrder(t *testing.T) {
+	byID, _ := loadTestChapters(t)
+	ch := byID["the-myth"]
+	pb, idx, ok := findBlockByPredictionID(ch, "myth-prediction")
+	if !ok {
+		t.Fatal("the-myth is missing myth-prediction")
+	}
+	validatePredictionConfig(t, pb)
+	if idx != 0 {
+		t.Fatalf("myth-prediction should be first block, got index %d", idx)
+	}
+	mythIdx := -1
+	rateIdx := -1
+	for i, b := range ch.Blocks {
+		if b.Type == "mythcards" {
+			mythIdx = i
+			if b.AfterPrediction != "myth-prediction" {
+				t.Error("mythcards must have afterPrediction myth-prediction")
+			}
+			for _, key := range []string{"frontTag", "backTag", "truthTag", "frontHint", "backHint", "stampText", "frontAriaLabel"} {
+				if stringField(b.Config, key) == "" {
+					t.Errorf("mythcards config missing %s", key)
+				}
+			}
+		}
+		if b.Type == "paragraph" && strings.Contains(b.Text, "10") {
+			rateIdx = i
+		}
+	}
+	if mythIdx <= idx {
+		t.Fatalf("mythcards must follow prediction, got mythIdx=%d predIdx=%d", mythIdx, idx)
+	}
+	if rateIdx <= mythIdx {
+		t.Fatalf("interest-rate evidence must follow myth card, got rateIdx=%d mythIdx=%d", rateIdx, mythIdx)
+	}
+	if ch.Blocks[rateIdx].AfterMission != "the-myth" {
+		t.Error("interest-rate paragraph must have afterMission the-myth")
 	}
 }

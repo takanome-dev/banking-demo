@@ -140,7 +140,7 @@ All narrative beats below are drawn from the transcript; factual claims carry so
 ### Ch.1 — Three Kinds of Money
 - **Beats:** central-bank reserves (banks only) / cash (<3%) / commercial-bank money (97%). 84% of surveyed people think government/central bank creates the money — wrong.
 - **Interactive:** `ratioBar` — horizontal bar animating to 3% / 97% on entry; hovering each segment shows definition; a mini-poll element ("Who creates money?") reveals the 84% stat after the user guesses.
-- **Acceptance:** 97/3 split legible within 5 seconds of entering the chapter.
+- **Acceptance:** creator copy, stat, and ratio bar stay hidden before the prediction resolves or `Show answer`; after reveal the 97/3 split animates in and is legible within 5 seconds of entering view; wrong guesses give option-specific feedback without locking options or revealing the answer.
 
 ### Ch.2 — The Myth: Fractional Reserve
 - **Beats:** the textbook story (deposit → keep 10% → lend 90%) → if banks needed deposits they'd pay 10–15% for yours → they pay ~0% → they don't need your money.

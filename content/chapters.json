@@ -14,7 +14,9 @@
     "statusSolved": "Prediction confirmed.",
     "statusRevealed": "Answer shown. Reading is open, and you can still practice for mastery.",
     "mythBackLabel": "Back to the textbook story",
-    "panelPrefix": "Panel"
+    "panelPrefix": "Panel",
+    "introLabel": "INTRO",
+    "chapterPrefix": "CH. "
   },
   "chapters": [
     {
@@ -33,21 +35,52 @@
               "$ cameras on the ledger. €200,000. typed into existence.",
               "> no vault. no pile of other people's savings.",
               "> the deposit appeared the moment the loan was signed."
-            ]
+            ],
+            "skipLabel": "Skip typing",
+            "replayLabel": "Replay scene"
+          }
+        },
+        {
+          "type": "prediction",
+          "config": {
+            "id": "hook-prediction",
+            "missionId": "the-hook",
+            "kicker": "PREDICTION // READ THE SCENE",
+            "prompt": "Who ran this live-bank experiment, and what happened when the loan was approved?",
+            "options": [
+              {
+                "label": "Richard Werner in 2014, by moving other savers' deposits into the borrower's account",
+                "feedback": "If existing deposits had moved, other savers' balances would have fallen. In the filmed approval, the new deposit appeared without an existing saver losing their balance."
+              },
+              {
+                "label": "Richard Werner in 2014, by recording a new loan asset and a new deposit together",
+                "feedback": "Matched. Werner filmed the loan contract and matching deposit appearing together on the books."
+              },
+              {
+                "label": "A Bank of England team in 2008, by printing new cash notes",
+                "feedback": "The Bank of England explained the mechanism in print in 2014. The filmed small-bank experiment was Werner's work in Germany in 2014, and no cash notes were printed."
+              }
+            ],
+            "answer": 1,
+            "revealLabel": "THE EVIDENCE",
+            "revealText": "Richard Werner's 2014 field study filmed a loan approval where a new loan asset and a matching deposit appeared together; the Bank of England confirmed the same mechanism in 2014."
           }
         },
         {
           "type": "paragraph",
-          "text": "Richard Werner became the first person in the history of economics to empirically document what happens when a bank approves a loan. The bank did not move money from anywhere. It created a new deposit — new money — by typing numbers into a ledger."
+          "text": "Richard Werner became the first person in the history of economics to empirically document what happens when a bank approves a loan. The bank did not move money from anywhere. It created a new deposit — new money — by typing numbers into a ledger.",
+          "afterPrediction": "hook-prediction"
         },
         {
           "type": "quote",
           "text": "Whenever a bank makes a loan, it simultaneously creates a matching deposit in the borrower's bank account, thereby creating new money.",
-          "cite": "Bank of England, Quarterly Bulletin 2014 Q1"
+          "cite": "Bank of England, Quarterly Bulletin 2014 Q1",
+          "afterPrediction": "hook-prediction"
         },
         {
           "type": "paragraph",
-          "text": "The same year, the Bank of England confirmed it in print. This walkthrough shows you the machine Werner filmed — and what it means for your rent, your house, and your hours."
+          "text": "The same year, the Bank of England confirmed it in print. This walkthrough shows you the machine Werner filmed — and what it means for your rent, your house, and your hours.",
+          "afterPrediction": "hook-prediction"
         }
       ],
       "source": "Werner (2014), Int. Rev. of Financial Analysis; BoE Quarterly Bulletin 2014 Q1"
@@ -60,8 +93,30 @@
       "lede": "Only one of them is the money you use — and it's not issued by any government.",
       "blocks": [
         {
-          "type": "paragraph",
-          "text": "Central-bank reserves move between banks only — you'll never touch them. Cash is the coins and notes in your pocket. And then there's the money in your bank account: commercial-bank money, created by private banks."
+          "type": "prediction",
+          "config": {
+            "id": "kinds-prediction",
+            "missionId": "three-kinds",
+            "kicker": "POLL // YOUR GUESS FIRST",
+            "prompt": "Before you see the split: who creates most of the money in UK-style banking systems?",
+            "options": [
+              {
+                "label": "The government",
+                "feedback": "Cash notes and coins issued by the state are only a small slice of money. Think about the numbers in your own checking account, not paper notes."
+              },
+              {
+                "label": "The central bank",
+                "feedback": "Central-bank reserves settle payments between banks. They are not the balance you tap with a card. Think about who writes that balance into your account."
+              },
+              {
+                "label": "Commercial banks",
+                "feedback": "Yes. Lending writes a new deposit into an account, so commercial banks create the money you mostly spend."
+              }
+            ],
+            "answer": 2,
+            "revealLabel": "THE 97% ANSWER",
+            "revealText": "84% of ~1,000 people surveyed picked government or central bank. In reality, commercial banks create ~97% of money when they lend."
+          }
         },
         {
           "type": "ratioBar",
@@ -79,26 +134,21 @@
                 "tone": "green",
                 "note": "Numbers in bank accounts — created by private banks when they lend"
               }
-            ]
-          }
+            ],
+            "idleNote": "Hover, focus, or tap a label for its definition"
+          },
+          "afterPrediction": "kinds-prediction"
         },
         {
           "type": "stat",
           "value": "97%",
-          "label": "of money in UK-style banking systems is created by private banks"
+          "label": "of money in UK-style banking systems is created by private banks",
+          "afterPrediction": "kinds-prediction"
         },
         {
-          "type": "poll",
-          "config": {
-            "question": "Who creates most of the money?",
-            "options": [
-              "The government",
-              "The central bank",
-              "Commercial banks"
-            ],
-            "answer": 2,
-            "reveal": "84% of ~1,000 people surveyed picked government or central bank. In reality, commercial banks create ~97% of money when they lend."
-          }
+          "type": "paragraph",
+          "text": "Central-bank reserves settle payments between banks and never touch your pocket. Cash is the notes and coins in your wallet. Commercial-bank money is the balance in your bank account, and that third form is where almost all money lives.",
+          "afterPrediction": "kinds-prediction"
         }
       ],
       "source": "Where Does Money Come From? (NEF, 2011); survey cited in source video"
@@ -111,8 +161,29 @@
       "lede": "The textbook says banks lend out your deposits and keep a fraction in reserve. One number gives the game away.",
       "blocks": [
         {
-          "type": "paragraph",
-          "text": "The familiar story: you deposit $1,000, the bank keeps $100 in reserve and lends out $900. That bank keeps 10% and lends the rest, and so on — your deposit 'multiplies' through the system."
+          "type": "prediction",
+          "config": {
+            "id": "myth-prediction",
+            "kicker": "PREDICTION // FOLLOW THE INCENTIVE",
+            "prompt": "If banks truly needed your $1,000 deposit before they could lend it out, what would you expect them to pay you for it?",
+            "options": [
+              {
+                "label": "Very little, because deposits are only a formality",
+                "feedback": "That describes what banks pay in practice, but it is not what scarce deposit funding would cost if the textbook story were true."
+              },
+              {
+                "label": "High interest, because they would compete for scarce deposit funding",
+                "feedback": "Exactly. When buyers compete for a scarce input, its price goes up. Now compare that prediction with what savers actually earn."
+              },
+              {
+                "label": "One identical rate fixed by the government at every bank",
+                "feedback": "Funding prices are not a single uniform number set in isolation. Deposit rates respond to competition and banks' need for funds."
+              }
+            ],
+            "answer": 1,
+            "revealLabel": "THE INCENTIVE TEST",
+            "revealText": "Under scarcity, lenders of money would bid up the rate they pay for deposits. Next, flip the textbook chain to see where it breaks."
+          }
         },
         {
           "type": "mythcards",
@@ -124,12 +195,21 @@
               "That $900 gets deposited, 90% lent again — money 'multiplies'"
             ],
             "debunk": "The loan comes first. The deposit is created with it. Your savings were never touched.",
-            "reality": "Banks create deposits by lending. Reserves follow later — if at all."
-          }
+            "reality": "Banks create deposits by lending. Reserves follow later — if at all.",
+            "frontTag": "THE TEXTBOOK STORY",
+            "backTag": "WHAT ACTUALLY HAPPENS",
+            "truthTag": "THE ONE-LINE TRUTH",
+            "frontHint": "Tap or press Enter to debunk",
+            "backHint": "Flip back",
+            "stampText": "OUTDATED",
+            "frontAriaLabel": "The textbook story. Activate to see why it is outdated."
+          },
+          "afterPrediction": "myth-prediction"
         },
         {
           "type": "paragraph",
-          "text": "If banks truly needed your deposits to make loans, they'd compete hard for them — paying 10–15% interest to get their hands on your savings. What does your bank actually pay you? Roughly zero. They don't need your money."
+          "text": "The source video's shortcut is the interest rate: if banks were competing for scarce deposits, they would bid aggressively for yours, paying 10-15% instead of fighting for fractions of a percent. Yet your bank pays roughly zero. In its argument, they do not need your savings to make the loan.",
+          "afterMission": "the-myth"
         }
       ],
       "source": "BoE Quarterly Bulletin 2014 Q1; source video"

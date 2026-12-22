@@ -35,6 +35,12 @@ document.addEventListener('alpine:init', () => {
         .filter((id) => known.has(id) && this.completed[id] === true).length;
     },
 
+    get activeShortLabel() {
+      if (this.activeIndex < 0 || !this.chapters[this.activeIndex]) return this.ui.introLabel || '';
+      const order = String(this.chapters[this.activeIndex].order).padStart(2, '0');
+      return `${this.ui.chapterPrefix || ''}${order}`;
+    },
+
     async init() {
       try {
         let res = await fetch('/api/chapters');
@@ -354,6 +360,7 @@ document.addEventListener('alpine:init', () => {
      Honors prefers-reduced-motion by rendering instantly.
      ---------------------------------------------------------- */
   Alpine.data('typewriter', (config = {}) => ({
+    config,
     lines: config.lines || [],
     rendered: [],   // fully typed lines
     current: '',    // the line currently being typed
@@ -399,9 +406,14 @@ document.addEventListener('alpine:init', () => {
       this.done = true;
     },
 
-    skipAndMark() {
-      this.finish();
-      this.$store.app.completeMission('the-hook');
+    replay() {
+      clearTimeout(this._timer);
+      this.rendered = [];
+      this.current = '';
+      this.lineIdx = 0;
+      this.started = false;
+      this.done = false;
+      this.start();
     },
 
     destroy() {
@@ -418,41 +430,25 @@ document.addEventListener('alpine:init', () => {
      focus, or tap a segment to read its definition.
      ---------------------------------------------------------- */
   Alpine.data('ratioBar', (config = {}) => ({
+    config,
     segments: config.segments || [],
     shown: false,
     hover: null,
+    selected: null,
+
+    get activeIndex() {
+      return this.hover !== null ? this.hover : this.selected;
+    },
 
     get note() {
-      if (this.hover === null) return 'Hover or tap a segment →';
-      const s = this.segments[this.hover];
-      return `${s.label} — ${s.note}`;
-    },
-  }));
-
-  /* ----------------------------------------------------------
-     poll — Ch.1 mini-poll. One guess, then the 84% stat reveals.
-     ---------------------------------------------------------- */
-  Alpine.data('poll', (config = {}) => ({
-    question: config.question || '',
-    options: config.options || [],
-    answer: config.answer ?? -1,
-    revealText: config.reveal || '',
-    picked: null,
-
-    get revealed() { return this.picked !== null; },
-
-    pick(i) {
-      if (!this.revealed) {
-        this.picked = i;
-        if (i === this.answer) this.$store.app.completeMission('three-kinds');
-      }
+      const i = this.activeIndex;
+      if (i === null || !this.segments[i]) return this.config.idleNote || '';
+      const s = this.segments[i];
+      return `${s.label} - ${s.note}`;
     },
 
-    optClass(i) {
-      if (!this.revealed) return '';
-      if (i === this.answer) return 'poll__opt--correct';
-      if (i === this.picked) return 'poll__opt--wrong';
-      return 'poll__opt--dim';
+    toggle(i) {
+      this.selected = this.selected === i ? null : i;
     },
   }));
 

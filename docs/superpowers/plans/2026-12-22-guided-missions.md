@@ -256,14 +256,14 @@ git push origin main
 - Block gates `afterPrediction: "<prediction id>"` and `afterMission: "<chapter id>"` already work from M1.
 - Remove `poll` block/component/CSS entirely. Chapter 1 uses `prediction` with `missionId: "three-kinds"` and reveals the 84% note via `revealText` plus sibling creator stat/bar.
 
-- [ ] **Step 1: Write failing Go content tests for Ch.0-2 and run RED.**
+- [x] **Step 1: Write failing Go content tests for Ch.0-2 and run RED.**
   - Test `the-hook` contains a `prediction` block with `id: "hook-prediction"`, `missionId: "the-hook"`, valid answer and 3 options with non-empty `feedback`, and every copy block after it (`paragraph`, `quote`) carries `afterPrediction: "hook-prediction"`.
   - Test `three-kinds` first block after lede ordering is `prediction` (`id: "kinds-prediction"`, `missionId: "three-kinds"`), has no `poll` blocks anywhere, and `ratioBar`, creator `stat`, and explanatory `paragraph` all have `afterPrediction: "kinds-prediction"`.
   - Test `the-myth` contains `prediction` `id: "myth-prediction"` before `mythcards`; `mythcards` comes before the 10-15% deposit-rate paragraph and that paragraph has `afterMission: "the-myth"`. Validate all `prediction` blocks generically with a helper `validatePredictionConfig` checking non-empty strings, `answer` in range, and distinct non-empty option labels.
 
 Run `go test ./... -run 'TestHook|TestKinds|TestMyth' -v`. Expected: FAIL on missing `prediction` blocks / old `poll`.
 
-- [ ] **Step 2: Update `content/chapters.json` Ch.0-2 and run content tests GREEN.**
+- [x] **Step 2: Update `content/chapters.json` Ch.0-2 and run content tests GREEN.**
 
 Exact content direction:
 - Ch.0 keep `typewriter` first so the scene still plays on entry. Insert `hook-prediction` immediately after it:
@@ -282,7 +282,7 @@ Exact content direction:
 
 Run `go test ./... -v`.
 
-- [ ] **Step 3: Upgrade typewriter replay, ratio legend keyboard support, and poll removal.**
+- [x] **Step 3: Upgrade typewriter replay, ratio legend keyboard support, and poll removal.**
 
 Write failing browser assertions first in the temporary CDP script (run against current page to confirm failure):
 1. After typewriter finishes, pressing its replay control resets and starts typing or finishes immediately under reduced motion; control has an accurate accessible name.
@@ -300,7 +300,7 @@ Run Node, Go, and CDP browser checks for Ch.0-2:
 
 Also update `spec.md` Ch.1 acceptance now (within same milestone so spec matches shipped behavior): `97/3 split animates in after prediction guess or Show answer and is legible within 5 seconds of reveal; creator answer and stat are hidden before prediction.`
 
-- [ ] **Step 4: Commit and push checkpoint 2.**
+- [x] **Step 4: Commit and push checkpoint 2.**
 
 ```bash
 git diff --check && gofmt -w content_test.go

@@ -36,12 +36,15 @@
   </nav>
 
   <aside class="mission-hud" :aria-label="$store.app.ui.missionsLabel">
-    <span class="mission-hud__label" x-text="$store.app.ui.missionsLabel"></span>
-    <strong class="mission-hud__count">
-      <span x-text="$store.app.masteredCount"></span>/<span x-text="$store.app.chapters.length || 8"></span>
-    </strong>
-    <button type="button" class="mission-hud__reset" @click="$store.app.resetProgress()"
-            x-text="$store.app.ui.resetLabel"></button>
+    <span class="mission-hud__chapter" x-text="$store.app.activeShortLabel"></span>
+    <div class="mission-hud__status">
+      <span class="mission-hud__label" x-text="$store.app.ui.missionsLabel"></span>
+      <strong class="mission-hud__count">
+        <span x-text="$store.app.masteredCount"></span>/<span x-text="$store.app.chapters.length || 8"></span>
+      </strong>
+      <button type="button" class="mission-hud__reset" @click="$store.app.resetProgress()"
+              x-text="$store.app.ui.resetLabel"></button>
+    </div>
   </aside>
 
   <main id="top">
@@ -129,21 +132,22 @@
             <!-- Ch.0: auto-typing terminal -->
             <template x-if="block.type === 'typewriter'">
               <div class="terminal" x-data="typewriter(block.config)"
-                   x-intersect.once.threshold.60="start()"
-                   @click="skipAndMark()" @keydown.enter="skipAndMark()" @keydown.space.prevent="skipAndMark()"
-                   tabindex="0" role="button" aria-label="Terminal scene. Activate to show the scene and mark chapter explored.">
+                   x-intersect.once.threshold.60="start()">
                 <div class="terminal__bar" aria-hidden="true">
                   <span class="terminal__dot"></span><span class="terminal__dot"></span><span class="terminal__dot"></span>
                   <span class="terminal__title">ledger — live capture</span>
                 </div>
-                <div class="terminal__body" aria-live="polite">
+                <div class="terminal__body">
                   <template x-for="(line, i) in rendered" :key="i">
                     <p class="terminal__line" :class="lineClass(line)" x-text="line"></p>
                   </template>
                   <p class="terminal__line" x-show="!done">
                     <span x-text="current"></span><span class="terminal__cursor" aria-hidden="true">▌</span>
                   </p>
-                  <p class="terminal__skip" x-show="!done" aria-hidden="true">click to skip ▸▸</p>
+                </div>
+                <div class="terminal__footer">
+                  <button type="button" class="terminal__btn" @click="done ? replay() : finish()"
+                          x-text="done ? config.replayLabel : config.skipLabel"></button>
                 </div>
               </div>
             </template>
@@ -158,40 +162,23 @@
                             :style="`width: ${shown ? seg.pct : 0}%; transition-delay: ${i * 200}ms`"
                             @mouseenter="hover = i" @mouseleave="hover = null"
                             @focus="hover = i" @blur="hover = null"
-                            @click="hover = hover === i ? null : i">
+                            @click="toggle(i)">
                       <span class="ratio__pct" x-text="seg.pct + '%'" x-show="seg.pct >= 10"></span>
                     </button>
                   </template>
                 </div>
-                <p class="ratio__note" :class="{ 'ratio__note--idle': hover === null }" x-text="note"></p>
+                <p class="ratio__note" :class="{ 'ratio__note--idle': activeIndex === null }" x-text="note" aria-live="polite"></p>
                 <div class="ratio__legend">
-                  <template x-for="seg in segments" :key="seg.label">
-                    <span class="ratio__legend-item" :data-tone="seg.tone"
-                          @mouseenter="hover = segments.indexOf(seg)" @mouseleave="hover = null"
-                          @click="hover = hover === segments.indexOf(seg) ? null : segments.indexOf(seg)">
+                  <template x-for="(seg, i) in segments" :key="seg.label">
+                    <button type="button" class="ratio__legend-item" :data-tone="seg.tone"
+                            :aria-pressed="selected === i"
+                            @mouseenter="hover = i" @mouseleave="hover = null"
+                            @focus="hover = i" @blur="hover = null" @click="toggle(i)">
                       <span class="ratio__dot" aria-hidden="true"></span>
                       <span x-text="seg.label + ' ' + seg.pct + '%'"></span>
-                    </span>
-                  </template>
-                </div>
-              </div>
-            </template>
-
-            <!-- Ch.1: mini-poll, stat reveals after you guess -->
-            <template x-if="block.type === 'poll'">
-              <div class="poll" x-data="poll(block.config)" role="group" :aria-labelledby="'poll-question-' + chapter.id"
-                   @banking:reset.window="picked = null">
-                <h3 class="poll__q" :id="'poll-question-' + chapter.id" x-text="question"></h3>
-                <div class="poll__opts">
-                  <template x-for="(opt, i) in options" :key="opt">
-                    <button type="button" class="poll__opt" :class="optClass(i)"
-                            :disabled="revealed" @click="pick(i)">
-                      <span x-text="opt"></span>
-                      <span class="poll__mark" x-show="revealed && i === answer" aria-hidden="true">✓</span>
                     </button>
                   </template>
                 </div>
-                <p class="poll__reveal" x-show="revealed" x-transition.opacity.duration.500ms x-text="revealText"></p>
               </div>
             </template>
 
@@ -204,22 +191,22 @@
                 <div class="myth__flip" :class="{ 'myth__flip--flipped': flipped }">
                   <button type="button" class="myth__face myth__face--front" x-ref="frontFace" @click="showBack()"
                           :tabindex="flipped ? -1 : 0" :aria-hidden="flipped ? 'true' : 'false'"
-                          aria-label="The textbook story. Activate to see why it's wrong.">
-                    <span class="myth__tag">THE TEXTBOOK STORY</span>
+                          :aria-label="block.config.frontAriaLabel">
+                    <span class="myth__tag" x-text="block.config.frontTag"></span>
                     <ol class="myth__steps">
                       <template x-for="(s, i) in steps" :key="i"><li x-text="s"></li></template>
                     </ol>
-                    <span class="myth__stamp" aria-hidden="true">OUTDATED</span>
-                    <span class="myth__hint">tap to debunk →</span>
+                    <span class="myth__stamp" x-text="block.config.stampText" aria-hidden="true"></span>
+                    <span class="myth__hint" x-text="block.config.frontHint"></span>
                   </button>
                   <button type="button" class="myth__face myth__face--back" x-ref="backFace" @click="showFront()"
                           :tabindex="flipped ? 0 : -1" :aria-hidden="flipped ? 'false' : 'true'"
                           :aria-label="$store.app.ui.mythBackLabel">
-                    <span class="myth__tag myth__tag--green">WHAT ACTUALLY HAPPENS</span>
+                    <span class="myth__tag myth__tag--green" x-text="block.config.backTag"></span>
                     <p class="myth__debunk" x-text="debunk"></p>
-                    <span class="myth__tag myth__tag--green">THE ONE-LINE TRUTH</span>
+                    <span class="myth__tag myth__tag--green" x-text="block.config.truthTag"></span>
                     <p class="myth__reality" x-text="reality"></p>
-                    <span class="myth__hint">← flip back</span>
+                    <span class="myth__hint" x-text="block.config.backHint"></span>
                   </button>
                 </div>
               </div>
