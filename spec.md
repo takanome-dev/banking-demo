@@ -3,8 +3,8 @@
 
 | | |
 |---|---|
-| **Status** | Spec approved direction — ready for build |
-| **Version** | 0.1 — 2026-07-18 |
+| **Status** | Approved and implemented (guided missions) |
+| **Version** | 0.2 - 2026-12-22 guided missions revision |
 | **Format** | Single-page scrollytelling website |
 | **Visual direction** | Dark ledger / terminal |
 | **Stack** | Go (stdlib only) + Alpine.js + hand-rolled CSS/SVG |
@@ -14,28 +14,34 @@
 
 ## 1. Product overview
 
-A guided, chapter-based scroll experience that teaches a general audience how money is actually created in the modern banking system — banks create deposits when they lend, money is destroyed on repayment, and the *direction* of credit shapes housing prices and the real economy.
+A guided, chapter-based scroll mission experience that teaches a general audience how money is created and destroyed in a modern banking system: banks create deposits when they lend, principal repayment deletes deposit money, interest is separate bank income, and the *direction* of credit shapes housing prices and the real economy.
 
 **Experience principles**
-1. **Reveal, don't lecture.** Each chapter makes one point, visually, before moving on.
-2. **The user operates the machine.** Key mechanics (loan approval, repayment) are things the user *does*, not just reads.
-3. **Every claim has a face.** Named sources (Bank of England 2014, Werner 2014) shown inline where the claim lands.
-4. **Ten minutes, start to finish.** No dead ends, no accounts, no ads.
+1. **Predict before explain.** Key claims (who creates money, deposit scarcity, credit constraints, bank incentives) open with a prediction the learner commits to before reading the answer.
+2. **Recoverable predictions and honest reveal.** Wrong guesses give option-specific clues and never lock options. `Show answer` always opens reading and widgets immediately, but never awards mastery.
+3. **The user operates the machine.** Key mechanics (approving, spending, repaying principal, paying interest, scrubbing time, routing credit) are things the user *does*.
+4. **One shared loan across Chapters 3 and 4.** The loan created and spent in Chapter 3 is the exact loan carried into Chapter 4 repayment via `store('app').loan`.
+5. **Mastery is separate from scroll progress.** Scroll progress is a 2px bar; mission mastery lives in `completed` on the store, renders as rail checkmarks and an `N/8` HUD count, and is never awarded by revealing answers.
+6. **Every claim has a face and every case has a source.** Named sources (Bank of England 2014, Werner 2014, NEF) appear inline where claims land, and new Ch.7 cases cite the principle after solve or reveal.
 
-**Audience:** curious non-economists. Tone: revelatory, plain-spoken, factual — provocative questions, sober answers.
+**Audience:** curious non-economists. Tone: revelatory, plain-spoken, factual, sober dark ledger. No XP, levels, lives, streaks, timers, leaderboards, accounts, or locked chapters.
 
 ## 2. Goals / non-goals
 
 **Goals**
-- One continuous scroll through 8 chapters with a persistent progress rail.
-- 4 interactive set-pieces (ratio bar, T-account simulator, lending chart, flow comparison) + recap quiz.
-- Deployable as a **single Go binary** (all assets embedded).
-- Learning-grade Go and Alpine code: readable, commented, idiomatic — this is also a study artifact.
+- One continuous scroll through 8 chapters inside a reusable guided mission shell (`Predict -> Act -> Observe -> Explain -> Carry forward`).
+- Reusable store-backed `prediction` cards with wrong-answer clues, retry, `Show answer`, and `Try it yourself`.
+- One shared loan lifecycle across creation and repayment with non-blocking hypotheses and explicit capital/settlement caveats.
+- Interactive time exploration on the lending chart and two-route allocation exploration where both outcomes stay populated.
+- Three new transfer scenarios in Chapter 7 with inline local mechanism replay for remediation.
+- Deployable as a **single Go binary** with all assets embedded.
+- Pure, Node-testable domain logic in `public/js/model.js` and Go schema tests for user-facing JSON configs.
 
-**Non-goals (v1)**
-- No backend database, accounts, comments, or CMS.
-- No frontend build step (no npm/bundler) — Alpine via vendored file or CDN.
-- No analytics/tracking (optional local visit counter is a stretch goal only).
+**Non-goals**
+- No backend database, accounts, comments, CMS, or server-side progress storage.
+- No frontend build step (no npm/bundler); Alpine 3 and Intersect are vendored locally.
+- No game-reward mechanics: no XP, levels, streaks, lives, countdown timers, or leaderboards.
+- No analytics/tracking (optional local visit counter remains an owner decision only).
 - English only.
 
 ## 3. Stack decision record
@@ -62,7 +68,7 @@ A guided, chapter-based scroll experience that teaches a general audience how mo
 └─────────────┘
 ```
 
-- The site is **fully functional as static files**; the JSON is also served as a static asset so any static host works. Go is the dev/delivery server, not a hard dependency of the frontend.
+- The Go server is the single-binary runtime for both static assets and `GET /api/chapters` (read from `go:embed` or disk in `-dev`). The frontend fetches `/api/chapters` at boot and renders once loaded.
 - **Dev mode** flag (`-dev`): serve from disk instead of embed for live editing.
 
 ## 5. Repository layout
@@ -70,107 +76,195 @@ A guided, chapter-based scroll experience that teaches a general audience how mo
 ```
 banking-walkthrough/
 ├── go.mod
-├── main.go                 # server: embed FS, routes, timeouts, shutdown
+├── main.go                 # server: embed FS, routes, ETag, timeouts, shutdown
+├── main_test.go            # handler smoke tests (httptest) and ETag 304
+├── content_test.go         # per-chapter schema and mission script order tests
 ├── content/
-│   └── chapters.json       # all chapter copy + interactive configs
+│   └── chapters.json       # ui labels, chapter copy, prediction and widget configs
 ├── public/
-│   ├── index.html          # the whole page (semantic sections per chapter)
-│   ├── css/app.css         # design tokens + components
-│   ├── js/app.js           # Alpine store + components, scroll logic
-│   ├── js/vendor/alpine.min.js
-│   └── assets/             # inline-svg partials if they grow too big
-├── main_test.go            # handler smoke tests (httptest)
-└── README.md               # run: `go run . -dev` / build: `go build`
+│   ├── index.html          # semantic sections + Alpine templates + literal SVG
+│   ├── css/app.css         # Dark Ledger tokens + mission/set-piece/quiz styles
+│   └── js/
+│       ├── model.js        # pure BankingModel UMD (browser global + Node exports)
+│       ├── app.js          # Alpine store('app'), keyboard guardrails, components
+│       └── vendor/
+│           ├── alpine.min.js
+│           └── alpine-intersect.min.js
+├── tests/
+│   └── model.test.js       # Node node:test unit tests for model.js
+├── docs/superpowers/
+│   ├── specs/2026-12-22-guided-missions-design.md
+│   └── plans/2026-12-22-guided-missions.md
+├── DECISIONS.md            # owner decisions, fact checks, human QA checklist
+└── README.md               # run, test, controls, persistence, payload numbers
 ```
 
 ## 6. Server contract
 
 | Route | Serves | Notes |
 |---|---|---|
-| `GET /` | `public/index.html` | |
-| `GET /static/*` | `public/*` | immutable cache headers for css/js |
-| `GET /api/chapters` | `content/chapters.json` | ETag; `Cache-Control: no-cache` |
-| `GET /healthz` | `200 ok` | for deploys |
+| `GET /` | `public/index.html` | `text/html; charset=utf-8` |
+| `GET /static/*` | `public/*` | production `Cache-Control: public, max-age=31536000, immutable`; `-dev` `no-store` |
+| `GET /api/chapters` | `content/chapters.json` | content-hash `ETag`; `Cache-Control: no-cache`; `If-None-Match` returns `304` |
+| `GET /healthz` | `200 ok` JSON | liveness probe |
+| anything else | `404` | Go 1.22+ pattern mux `GET /{$}` exact root |
 
-- Config via env: `PORT` (default `8080`).
-- `http.Server` with read/write/idle timeouts; `signal.NotifyContext` graceful shutdown.
-- Stretch (learning exercise, off by default): `POST /api/visit` in-memory counter with mutex + JSON file persistence.
+- Config via env: `PORT` (default `8080`); `-dev` flag serves `public/` and `content/` from disk instead of embedded FS.
+- `http.Server` with read (5s), write (10s), and idle (60s) timeouts; `signal.NotifyContext` graceful shutdown with a 10s drain window.
+- The server exposes only `GET` routes above. There is no `POST /api/visit`, no session cookie, and no server-side persistence.
 
-## 7. Content pipeline — `chapters.json` schema
+## 7. Content pipeline - `chapters.json` schema
 
-All copy lives outside the HTML so the Go/JSON boundary stays real and editing content never touches markup.
+All user-facing copy, labels, prediction options, captions, and numeric series live in `content/chapters.json` so editing copy never touches markup or JS string literals. A root `ui` object provides shared labels (`missionsLabel`, `resetLabel`, `masteredSuffix`, `notMasteredSuffix`, `showAnswerLabel`, `retryLabel`, `practiceLabel`, `predictedTag`, `answerTag`, `statusReady`, `statusWrong`, `statusSolved`, `statusRevealed`, `mythBackLabel`, `panelPrefix`, `introLabel`, `chapterPrefix`).
+
+Root and chapter block shape:
 
 ```jsonc
 {
-  "id": "the-machine",            // anchor id
-  "order": 4,
-  "kicker": "CHAPTER 04",
-  "title": "The Machine",
-  "lede": "One paragraph hook.",
-  "blocks": [
-    { "type": "paragraph", "text": "…" },
-    { "type": "stat", "value": "97%", "label": "of money is created by private banks" },
-    { "type": "quote", "text": "…", "cite": "Bank of England, 2014" },
-    { "type": "taccount",  "config": { "principal": 10000, "interest": 2000, "years": 5 } },
-    { "type": "chart",     "config": { "series": ["mortgage", "business"], "from": 1997, "to": 2011 } },
-    { "type": "flow",      "config": { "scenarios": ["existing-house", "small-business"] } }
-  ],
-  "source": "BoE Quarterly Bulletin 2014 Q1"
+  "ui": { "missionsLabel": "Missions mastered", "showAnswerLabel": "Show answer" },
+  "chapters": [
+    {
+      "id": "the-machine",          // anchor id and mission key
+      "order": 4,
+      "kicker": "CHAPTER 03 // THE MACHINE",
+      "title": "The Machine",
+      "lede": "Short chapter hook.",
+      "source": "Bank of England, 2014",
+      "blocks": [
+        {
+          "type": "prediction",
+          "config": {
+            "id": "kinds-prediction",   // key in store.predictions
+            "missionId": "three-kinds", // optional: present only when solving prediction owns mastery
+            "kicker": "POLL // YOUR GUESS FIRST",
+            "prompt": "...",
+            "options": [{ "label": "...", "feedback": "Option-specific clue" }],
+            "answer": 2,                 // integer index into options
+            "revealLabel": "Show answer",
+            "revealText": "Shown after solve or Show answer"
+          }
+        },
+        {
+          "type": "ratioBar",
+          "afterPrediction": "kinds-prediction", // hidden until prediction solved OR explicitly revealed
+          "config": { "idleNote": "...", "segments": [ /* ... */ ] }
+        },
+        {
+          "type": "paragraph",
+          "afterMission": "the-myth",   // optional: hidden until mission completed; omitted on most copy
+          "text": "..."
+        },
+        {
+          "type": "taccount",
+          "config": {
+            "mode": "create",            // or "repay" in Ch.4; identical principal/interest/years
+            "principal": 10000, "interest": 2000, "years": 5,
+            "hypothesis": { "prompt": "...", "options": [{ "label": "...", "feedback": "...", "matches": true }] },
+            "captions": { "idle": "...", "approved": "...", "spent": "...", "principalRepaid": "...", "repaid": "..." },
+            "footnote": "BoE 2014, capital requirements, settlement, and profitability caveat..."
+          }
+        }
+      ]
+    }
+  ]
 }
 ```
 
-`app.js` fetches once, stores in `Alpine.store('chapters')`, renders with `x-for` over blocks and `x-if`/`template` per block type.
+Widget `config` contracts enforced by `content_test.go`:
+- `taccount` (Ch.3 `create`, Ch.4 `repay`): matching numeric `principal`, `interest`, `years`; aggregate column labels, location labels and `settlementNote`, money meter labels, button labels, `captions` for all 5 phases, `hypothesis` with exactly one `matches: true` option, and `footnote` mentioning capital, profit, and Bank of England. `taccount` blocks and their explanation paragraphs are ungated (`afterPrediction` and `afterMission` absent).
+- `comic` (Ch.4): `title`, `panels` (4 strings), `prevLabel`, `nextLabel`, `panelLabels` array matching `panels.length`.
+- `chart` (Ch.5): `from` (1997), `to` (2011), `data` object with `mortgage`, `business`, `prices` numeric arrays of length `to - from + 1` (15), and non-empty labels/templates (`playLabel`, `pauseLabel`, `scrubLabel`, `overlayShowLabel`, `overlayHideLabel`, `presetYearsLabel`, `promptCaption`, `captionTemplate`, `pricesCaptionTemplate`, `ariaTemplate`, `ariaPricesSuffix`, `deltaLabelTemplate`). Templates use `{year}`, `{baseYear}`, `{mortgage}`, `{mortgageDelta}`, `{business}`, `{businessDelta}`, `{prices}`, `{priceDelta}` substituted by `BankingModel.formatTemplate`.
+- `flow` (Ch.6): `amount` (1000000), `jobsPerMillion` (10), initial `businessShare` (50), `presets` (3 items with `id`, `label`, `share`: `existing-house` 0, `split` 50, `small-business` 100), `pressureLabels` (`high`, `medium`, `low`), `scenarios` (2 items with `id`, `label`, `tone`, `side` `housing`/`business`, `points` >=3, `incentive`), and label/template strings (`shareOutputTemplate`, `srStatusTemplate`, `fullAmountNote`, `completeNote`, etc.).
+- `quiz` (Ch.7): `missionId: "the-takeaway"`, `title`, option tag labels, progress/final/partial templates, and exactly 3 `questions` (`q`, `options` >=3 `{label, feedback}` objects, `answer`, `why`, `replayLabel`, `replay`). `replay.kind` is `create`, `repay`, or `flows` and carries its own amounts and button/row labels (`principal: 24000, interest: 1200` for loans; `amount: 50000` for flows).
 
-## 8. Scrollytelling system
+### Ownership of state
 
-- **Progress rail** (left, desktop / top bar, mobile): 8 dots + labels; active chapter from IntersectionObserver via Alpine's Intersect plugin; click to jump; `j`/`k` and arrow keys move between chapters.
-- **Top progress bar**: scroll fraction, 2px phosphor-green line.
-- **Reveal pattern**: each block fades/slides in on intersect (CSS class toggled by Alpine); respects `prefers-reduced-motion`.
-- Each chapter is a `<section>` of ~100–140vh so the story has room to breathe.
+- `Alpine.store('app')` owns durable mission state: `chapters`, `ui`, `completed` (`{chapterId: true}`), `loan` (`{phase, repayFrom}`), `predictions` (`{id: state}`), and `quiz` (`{"0": state, ...}` where state is `{picked, attempts, firstTry, solved, revealed}`). `masteredCount` and `activeShortLabel` are derived getters.
+- Store methods are the only mutators for mission/loan/prediction/quiz state (`loanAction`, `completeMission`, `pickPrediction`/`revealPrediction`/`resetPrediction`, `pickQuiz`/`revealQuiz`/`resetQuiz`, `ensurePrediction`, `ensureQuiz`) and call `saveProgress()`.
+- Component-local non-mission state stays local: `tAccount` hypothesis index and auto timer; `lendingChart` `year`, `overlay`, `playing`, `compact`, `drawn`; `flowDiagram` `businessShare` and `tested` map; `comic.active`; `quizCard.replayOpen`; `mechanismReplay` local loan and `flowShare` (never touches store `loan` or missions).
+- Persistence is browser `localStorage` key `banking-demo-missions-v1` with `version: 1` only. `BankingModel.sanitizeProgress` validates version, known chapter IDs, safe key patterns, reserved prototype keys, loan phase/repayFrom allowlists, integer `picked` bounds, and clamps `attempts` to `0..100`; `ensureQuiz`/`ensurePrediction` additionally reset out-of-range restored picks against live option counts. HUD `Reset` removes the localStorage key, clears store state, and dispatches `banking:reset` so local component state resets too.
 
-## 9. Chapter specs
+`app.js` fetches `/api/chapters` once at store `init()`, stores chapters in `Alpine.store('app')`, and renders blocks with outer `<template x-for>` plus per-type `<template x-if>`.
 
-All narrative beats below are drawn from the transcript; factual claims carry sources per §15.
+## 8. Scrollytelling, chrome, and keyboard system
 
-### Ch.0 — The Hook: "The Man Who Watched Money Being Born"
-- **Beats:** 2014 → economics professor walks into a small German bank → watches a loan approval with the books open → first empirical proof banks create money → Richard Werner; Bank of England confirms same year.
-- **Interactive:** auto-typing terminal card that "types" the scene open (sets the terminal motif). User scrolls to arm it.
-- **Acceptance:** user can answer "who proved money creation, and when?" before scrolling on.
+- **Left progress rail** (desktop >1180px labels available as solid hover/focus tooltips; slim dot strip at smaller widths; hidden <=900px): 8 dots with active glow and green checkmarks once `completed[id]` is true. Accessible link names include mastered/not-yet-mastered suffix; `.rail__summary` shows `N/8`.
+- **Opaque mission top bar** (`position: fixed`, height 42px, solid `--bg` and hairline border): 2px phosphor scroll-progress line sits above it; bar left shows current chapter tag (`CH. 01` or `INTRO`) via `activeShortLabel`, right shows `Missions mastered N/8` and `Reset`. Opaque bar prevents text-on-text collision as content scrolls beneath.
+- **Keyboard chapter navigation:** only `j` and `k` jump one chapter forward/back (`goToChapter(id, true)`), scrolling to the chapter and focusing `.chapter__title` (`tabindex="-1"`). Shortcuts are ignored with modifier keys (`ctrl`, `meta`, `alt`), `event.repeat`, and when the event target is an `input`, `textarea`, `select`, or contenteditable element. `ArrowUp` and `ArrowDown` are never hijacked: they perform native page scroll and native range-slider adjustment. Rail clicks and `j`/`k` update `location.hash` via `history.replaceState`.
+- **Reveal pattern:** `.block` starts with subtle fade/translate and gains `.is-revealed` on `x-intersect.once.threshold.1`; `:data-gated` blocks (`afterPrediction`/`afterMission`) and any `:focus-within` block render `opacity: 1` immediately (`:focus-within` also sets `transition: none`) so keyboard focus can never land inside an invisible block. Outer visibility is controlled by `blockVisible(block)` plus `x-show` with a 250ms opacity transition (`blockVisible` evaluates `afterPrediction` and `afterMission` gates and `x-show` applies the resulting display). Outer `.block` uses `:data-wide` and `:data-gated` attributes rather than `:class` so `x-intersect`'s manual `is-revealed` class is preserved.
+- **Wide set-pieces:** `.block[data-wide="true"]` is centered at `width: min(var(--setpiece-w), calc(100vw - 30rem))` (960px on desktop), `calc(100vw - 7rem)` below 1180px, and `calc(100vw - 2rem)` below 640px. Wide types: `typewriter`, `ratioBar`, `prediction`, `mythcards`, `taccount`, `comic`, `chart`, `flow`, `timeline`, `quiz`. Narrow prose (`paragraph`, `quote`, `stat`, `links`) stays 68ch.
+- **Flip card focus safety:** myth front and back faces bind `inert` property, `:tabindex` (`0` active, `-1` inactive), and `:aria-hidden` so hidden face controls never receive focus.
+- **Reduced motion:** `@media (prefers-reduced-motion: reduce)` sets transitions/animations to `0.01ms` and `.block` opacity to 1; JS `reducedMotion()` also switches `scrollIntoView` to `auto` and makes typewriter and chart Play finish immediately.
 
-### Ch.1 — Three Kinds of Money
-- **Beats:** central-bank reserves (banks only) / cash (<3%) / commercial-bank money (97%). 84% of surveyed people think government/central bank creates the money — wrong.
-- **Interactive:** `ratioBar` — horizontal bar animating to 3% / 97% on entry; hovering each segment shows definition; a mini-poll element ("Who creates money?") reveals the 84% stat after the user guesses.
-- **Acceptance:** creator copy, stat, and ratio bar stay hidden before the prediction resolves or `Show answer`; after reveal the 97/3 split animates in and is legible within 5 seconds of entering view; wrong guesses give option-specific feedback without locking options or revealing the answer.
+## 9. Chapter specs (implemented v0.2)
 
-### Ch.2 — The Myth: Fractional Reserve
-- **Beats:** the textbook story (deposit → keep 10% → lend 90%) → if banks needed deposits they'd pay 10–15% for yours → they pay ~0% → they don't need your money.
-- **Interactive:** "myth vs. reality" flip cards: left the familiar money-multiplier diagram (dimmed, stamped `OUTDATED`), right the one-line truth.
-- **Acceptance:** user can state why the deposit-interest rate disproves the myth.
+All narrative beats derive from the source video and cited literature; factual claims carry sources per §15. Reading and widget use are never locked behind mastery: `afterPrediction` opens on correct guess **or** explicit `Show answer`, and `Show answer` never sets `solved` or `completed`.
 
-### Ch.3 — The Machine: Double-Entry Creation *(centerpiece)*
-- **Beats:** banks don't lend reserves or other people's deposits — they type the loan into existence; both sides of the balance sheet grow: asset = your loan contract, liability = your new deposit; reserve requirement is **zero** in most Western countries.
-- **Interactive:** `tAccount` — a glowing two-column ledger. States: `idle → approved → spent`. User clicks **"Approve $10,000 loan"** → `+$10,000` appears on *both* columns simultaneously with a paired-entry animation; click **"Spend it"** → deposit flows to a seller's bank. Step-forward/back buttons + auto-play.
-- **Acceptance:** animation makes "both sides grow at once" unmissable; zero-reserve fact appears as a ledger footnote with BoE citation.
+### Ch.0 - The Hook ("the-hook", mission `the-hook`)
+- **Interactive:** `typewriter` first (non-button terminal container, real footer button toggling `config.skipLabel` "Skip typing" while typing and `config.replayLabel` "Replay scene" once done; replay resets typed lines and restarts; `destroy()` clears timer; reduced motion finishes immediately). Second block is `hook-prediction` (`id: "hook-prediction"`, `answer: 1`, `missionId: "the-hook"`). All following explanatory paragraphs and BoE/Werner quote blocks have `afterPrediction: "hook-prediction"`.
+- **Acceptance:** `Skip typing` and `Replay scene` are keyboard buttons inside an accessible terminal (no fake `role="button"` container); explanation and attribution blocks are hidden before `hook-prediction` is solved or revealed and appear afterward; `Show answer` reveals them without marking `the-hook` mastered.
 
-### Ch.4 — The Delete Key: Repayment Destroys Money
-- **Beats:** principal repaid → money vanishes (same keyboard that made it deletes it); interest (~$2,000 on $10,000/5y) is what the bank keeps; imaginary-car thought experiment: sign → car exists → pay real rent for 5 years → return → car vanishes.
-- **Interactive:** continue the same `tAccount`: **"Repay"** button → both entries strike through and fade (ledger shows balance sheet *shrinking*); the $2,000 interest line slides into a green "bank profit" box. Car-rental analogy as a 4-panel mini-comic strip.
-- **Acceptance:** user can complete "Banks don't just create money, they also __ it."
+### Ch.1 - Three Kinds of Money (`three-kinds`)
+- **Interactive:** `kinds-prediction` is the first block (`answer: 2` Commercial banks, `missionId: "three-kinds"`); options are Government / Central bank / Commercial banks with specific non-revealing wrong feedback. `revealText` carries the 84% survey note ("84% of ~1,000 people surveyed..."). `ratioBar` (97% bank money vs 3% cash with `idleNote` and tap-pinnable legend buttons with `aria-pressed`), creator `stat`, and explanatory paragraph all have `afterPrediction: "kinds-prediction"`. Legacy `poll` block, component, and CSS are removed.
+- **Acceptance:** creator copy, 84% note, `stat`, and ratio bar are hidden before prediction solve/reveal; after reveal the 97/3 split is legible well within 5 seconds of reveal (measured ~0.83-0.93s in headless Chrome across runs); wrong guesses keep all options enabled and do not reveal the answer; `Show answer` reveals everything with `completed['three-kinds']` still false; `Try it yourself` re-gates and solving earns mastery; tapping legend buttons pins notes after `mouseleave`.
 
-### Ch.5 — Where the Money Flows
-- **Beats:** the only real limit is *who* banks choose to lend to → business lending is ~3x riskier than mortgage lending → credit floods into property → UK 1997–2011: mortgage lending explodes, business lending nearly flat → same houses + more money = prices up → "your parents bought at 24; you're 30 and renting — the rules changed and nobody told you."
-- **Interactive:** `lendingChart` — SVG line chart 1997→2011, two series (mortgage amber, business green), lines draw on entry; toggle to overlay "house prices" curve. Stylized/illustrative scaling with source note.
-- **Acceptance:** chart readable on mobile; the "more money chasing same houses" caption animates as the lines diverge.
+### Ch.2 - The Myth: Fractional Reserve (`the-myth`)
+- **Interactive:** `myth-prediction` (`answer: 1` high interest under scarcity, no `missionId`) is first and gates `mythcards` (`afterPrediction: "myth-prediction"`). Single-card flip: front holds textbook chain steps and `frontTag`/`frontHint`/`stampText` ("OUTDATED"); back holds `backTag`, `debunk`, `truthTag`, `reality`, and `backHint`. The 10-15% vs ~0% deposit-interest paragraph has `afterMission: "the-myth"`.
+- **Acceptance:** myth card is hidden before `myth-prediction` solve/reveal; before flip, back face is `inert`, `tabindex="-1"`, `aria-hidden="true"` and rate paragraph is hidden and `the-myth` unmastered; flipping brings back face out of `inert` (front goes `inert`), reveals `reality` inside the card, shows the interest-rate paragraph, and masters `the-myth`.
 
-### Ch.6 — The Fix: Point the Firehose
-- **Beats:** $1M to buy an existing house = nothing created, prices up vs. $1M to a small business = 10 jobs, equipment, output — same system, different outcome → big banks won't: processing a $50k loan costs the same effort as a $50M one → need many small local banks ("manager knows owners by name") → ~2/3 of jobs come from small businesses → it has worked: Deng, 1978, after visiting Japan, seeded thousands of small/village banks → four decades of growth.
-- **Interactive:** `flowDiagram` — split-screen comparison; user drags a slider (or toggles) to route the $1M left or right and watches outcomes populate (houses ↑ price vs. +10 jobs). China timeline as a minimal horizontal strip: 1978 → thousands of local banks → 4 decades of growth.
-- **Acceptance:** comparison completes in ≤2 interactions; no claim without a source tag.
+### Ch.3 - The Machine (`the-machine`, mission `the-machine`)
+- **Interactive:** `tAccount` (`mode: "create"`, `principal: 10000`, `interest: 2000`, `years: 5`) is block 0 (ungated), followed immediately by an ungated explanatory paragraph, then the `0%` reserve stat and BoE quote (all ungated).
+  - Aggregate ledger header `BANKING SYSTEM // CHANGE FROM THIS LOAN`, columns `LOANS ON BANK BOOKS` and `DEPOSIT MONEY IN PUBLIC ACCOUNTS`, each with entry row when active and equal net-change footer (`fmtSigned(view.assetDelta) === fmtSigned(view.liabilityDelta)`).
+  - Deposit-location strip (`approved`/`spent`) shows borrower vs seller balances and `settlementNote` at `spent` explaining bank-to-bank settlement and that the loan stays on First Demo Bank's books.
+  - Money-created meter (`moneyStockLabel`, signed `depositMoneyCreated`) and non-blocking hypothesis box (`tested` when `phase !== 'idle'`, tag `Prediction matched`/`Prediction differed` + option feedback, `Change prediction` button; ledger buttons never disabled by hypothesis).
+  - Controls: `Back` (`transitionLoan` `back`), contextual primary (`approveLabel` -> `spendLabel` -> `carryLabel` "Carry this loan to Chapter 4"), `Auto create`/`Pause` (auto stops at `spent`; reduced-motion Auto runs approve+spend immediately; manual actions and `destroy()` stop timer), and `Reset loan` (`reset` loan only).
+- **Acceptance:** approving creates `+$10,000` on both sides and meter `+$10,000` without mastering `the-machine`; spending moves borrower `$10,000` -> `$0` and seller `$0` -> `$10,000` while aggregate nets and meter stay `+$10,000`, caption states it moved not destroyed, and `the-machine` becomes mastered; Back and `Reset loan` keep earned mastery; `Carry` scrolls to `#the-delete-key` and focuses Ch.4 primary button (focus remains after smooth scroll settles); hypothesis never blocks actions and tests against outcome.
 
-### Ch.7 — The Takeaway: Money Is Stored Time
-- **Beats:** we sell hours of our lives for money → money = your time stored in a computer → creating money to push prices up devalues hours already worked → "we cannot change a system we don't understand."
-- **Interactive:** `quizCard` — 3-question recap (Who creates most money? What happens to principal on repayment? Where did new money flow?) with instant green/amber feedback and one-line explanations; then a closing ledger: **"Your time → stored → devalued?"** + further-reading links (the book *Where Does Money Come From?*; the companion documentary *The Age of Easy Money*).
-- **Acceptance:** quiz works keyboard-only; final screen links out.
+### Ch.4 - The Delete Key (`the-delete-key`, mission `the-delete-key`)
+- **Interactive:** `tAccount` (`mode: "repay"`, same amounts) bound to the **same** `$store.app.loan` (no local step state). Order: `taccount` -> user-driven `comic` -> ungated concluding paragraph.
+  - Ch.4 hypothesis is untested until `view.principalDeleted`.
+  - Idle setup banner (`setupNote`) offers in-place `setupApproveLabel` (`act('approve')`) and `reviewCreateLabel` (`goTo('the-machine', '.tacct')` scrolling to Ch.3 and focusing its enabled primary without changing loan). Primary in repay idle is also `setupApproveLabel`.
+  - `approved` primary is `repayPrincipalLabel` and secondary `spendFirstLabel` runs `act('spend')` in place (earning Ch.3 mastery legitimately if user spends the loan); `spent` primary also repays principal.
+  - `repay-principal` -> `principalRepaid`: both entries get `.tacct__entry--deleted` and line-through on original `+$10,000`, aria-labels include `moneyDeletedTag` ("Principal cancelled"), both nets `$0`, meter `$0` with `.money-meter--deleted`, hypothesis verdict shown, interest box still hidden, `the-delete-key` **not** yet mastered.
+  - `pay-interest` -> `repaid`: `BANK INTEREST EARNED` box appears with `+$2,000` and `interestNote`; `the-delete-key` mastered. Primary becomes `replayLabel` ("Replay repayment from approval": local `reset` then `approve` via store) distinct from `Reset loan` (`act('reset')` to idle).
+  - `comic` (`Alpine.data('comic')`): step `01 / 04`, progress bar, active stage card (`comic__stage--final` on panel 4), 4 numbered real buttons with `panelLabels` and `aria-pressed`, Prev/Next buttons with config labels and disabled bounds. Never auto-reveals via scroll only.
+- **Acceptance:** loan carried from Ch.3 `spent` displays unchanged in Ch.4 without reset; one principal click deletes entries and meter to `$0` with no interest box and no Ch.4 mastery; interest click reveals `+$2,000` income and masters Ch.4; clean direct entry to Ch.4 shows setup banner and in-place approve works; loan-only Reset leaves both mission checkmarks intact.
+
+### Ch.5 - Where the Money Flows (`money-flows`)
+- **Interactive:** `flows-prediction` (`id: "flows-prediction"`, `answer: 1`, no `missionId`) first gates `chart` and summary paragraph (`afterPrediction: "flows-prediction"`). Prediction copy asks what constrains credit creation and direction (not fractional-reserve scarcity); options carry specific feedback and reveal text points to allocation.
+- `lendingChart` (`Alpine.data('lendingChart')`): local `year` (starts `from` = 1997), `overlay` (false), `playing`, `drawn`, `compact`; `init()`/`destroy()` manage `ResizeObserver` (window resize fallback) on root `.chart` updating `viewBox` via `$refs.svg.setAttribute`. Desktop `viewBox` `0 0 720 330`; when container width `<560px` `compact` uses `viewBox` `0 0 340 230` (`leftPad` 34, `rightPad` 16, `topPad` 18, `bottomPad` 32 vs desktop 44/24/18/34, `ymax` 300).
+  - SVG uses literal elements only (no `<template>` in `<svg>`): 4 y grid lines and labels (`0/100/200/300`), 3 x year labels (`from` anchored `start`, `mid` anchored `middle` at `x(midIndex)`, `to` anchored `end` at `x(n - 1)` so 2011 stays inside SVG), cursor `<line>` at `x(idx)`, progressive paths `linePath(slice(0, idx + 1))` for mortgage/business/prices (prices `x-show="overlay"`), and literal `<circle>` points for current values. Dynamic `:aria-label` summarizes current year and values.
+  - Three `.chart__kpi` cards (Mortgage amber, Business green, Prices shown only when `overlay`) show current index and signed delta vs 1997 (`+180`, `0`, etc) plus `deltaLabel` (`since 1997`).
+  - Controls: year range input (`:value="year"`, `@input="setYear"`, min/max/step 1) with `<output>` year, three preset buttons `[from, round((from+to)/2), to]` = `1997, 2004, 2011` with `aria-pressed`, Play/Pause button (`play()` toggles; 450ms interval; stops automatically at `to`; reduced motion jumps straight to `to`), and overlay toggle (`toggleOverlay()` only flips `overlay`).
+  - `caption` is `promptCaption` at `year === from && !playing`, otherwise `pricesCaptionTemplate` (when overlay on) or `captionTemplate` formatted with signed deltas. Reaching `to` (2011) via slider, preset, or Play calls `pause()` and `completeMission('money-flows')`. `banking:reset` pauses and resets year/overlay.
+- **Acceptance:** chart hidden before `flows-prediction` solve/reveal; at 1997 baseline KPIs are 100/100, Prices KPI hidden, prompt caption shown, `money-flows` unmastered; toggling overlay alone does not master it; scrubbing to 2011 shows 280/110 (and 240 prices when overlay on), deltas `+180`, `+10` (`+140` prices), formatted conclusion caption, `money-flows` mastered, and visible 1997/2011 axis labels; Play advances and Pause stops timer; reduced-motion Play sets 2011 immediately; at 360px `.chart__scroll.scrollWidth <= clientWidth + 1`, `viewBox` starts `0 0 340`, `document.documentElement.scrollWidth <= innerWidth`.
+
+### Ch.6 - The Fix: Point the Firehose (`the-fix`, mission `the-fix`)
+- **Interactive:** `fix-prediction` (`id: "fix-prediction"`, `answer: 1`, no `missionId`) first gates `flow`, the bank-incentive paragraph (`flow` immediately followed by paragraph), and the `timeline` block (`afterPrediction: "fix-prediction"` on all three).
+- `flowDiagram` (`Alpine.data('flowDiagram')`): local `businessShare` (initial `config.businessShare` = 50) and `tested` (`{}` scenarioId -> true). `scenarioView(s)` combines `BankingModel.allocationView(businessShare, amount, jobsPerMillion)` with scenario `side` so allocated amount is `houseAmount` or `businessAmount`, indicator is `pressureLabels[pressureKey]` (housing) or `~illustrativeJobs` (business), plus `incentive`.
+  - Split bar (`houseShare%` amber, `businessShare%` green), share legend, 3 preset buttons (`presets` with `data-preset-id`, `aria-pressed="isPreset(p)"`), and range slider `0..100` step 5 with `<output>` `shareOutput` and visible `scenarioNote` explaining two-extreme mastery.
+  - Two `.flow__panel` cards are always rendered with class `flow__panel` only (never dimmed, never empty, no "awaiting" placeholder): allocated amount (`data-panel-amount`), dynamic metric (`data-metric-val`), `fullAmountNote` clarifying canonical bullets describe full $1M, always-visible `s.points` bullets, and labeled `BANK INCENTIVE` box (`incentiveLabel` + `s.incentive`).
+  - `choosePreset(p)` sets share and marks `tested[p.id] = true` when `p.id` matches a scenario ID; `setShare(v)` clamps 0..100 and marks `existing-house` at share 0 and `small-business` at share 100. `checkComplete()` completes `the-fix` only when both `tested['existing-house']` and `tested['small-business']` are true, showing `completeNote` and a polite `<p class="sr-only" aria-live="polite">` allocation summary. Presets never toggle off to null. Global `banking:reset` restores initial share and clears `tested`.
+- **Acceptance:** initial 50/50 state shows two populated panels at `$500,000` each, `~5` business jobs, all bullets visible, `the-fix` unmastered; clicking housing preset then business preset masters `the-fix` on the 2nd click (`$0/$1M` then `$1M/$0` swapped amounts as appropriate), and re-clicking the active preset never deselects; slider to 50 shows `$500,000`/`$500,000` and `~5`; slider 0 then 100 also masters `the-fix`; mobile 360px stacks panels without horizontal overflow and with 44px+ buttons.
+
+### Ch.7 - The Takeaway: Money Is Stored Time (`the-takeaway`, mission `the-takeaway`)
+- **Block order (all ungated):** `quiz` -> takeaway `paragraph` (stored-time and purchasing-power explanation) -> `links` (`links` last with no `afterPrediction` or `afterMission`).
+- **Quiz config:** `missionId: "the-takeaway"`, `title` `FINAL CHECK // THREE NEW CASES`, 3 new transfer questions (no repeat of Ch.1 poll or old recap strings):
+  1. New $24,000 bakery loan approval (`answer: 0`: loan assets and new deposit money both rise $24,000), `replay.kind: "create"`, `principal: 24000, interest: 1200`.
+  2. Repaying $6,000 principal plus $1,200 interest (`answer: 2` with wrong options at indices 0 and 1), `replay.kind: "repay"`, `principal: 24000, interest: 1200`.
+  3. $50,000 loan to resell existing house vs bakery ovens/hiring (`answer: 1`), `replay.kind: "flows"`, `amount: 50000`.
+- **`quizCard` (`Alpine.data('quizCard')`)**: uses store quiz state only (`init()` calls `ensureQuiz(count, optionCounts)` once, never in render getters). Local state is `replayOpen` map.
+  - Header shows `config.title` and polite live `progressText` (`{score}/{total} solved - {firstTry} on first try`).
+  - Cards carry `quiz__card--correct` when solved and `quiz__card--review` when wrong or explicitly revealed unsolved. Options lock (`disabled`) only when `solved || revealed`. Correct styling (`quiz__opt--correct` + `Correct` tag from `correctLabel`) is applied **only** when `st.revealed` is true; wrong pick gets `quiz__opt--wrong` (amber border, **no line-through**) + `Your answer` tag (`yourAnswerLabel`) without revealing correct option.
+  - Feedback: wrong state shows `optionFeedback(qi)` in `.quiz__clue`; revealed or solved state shows sourced `q.why` in `.quiz__why`.
+  - Actions: `Try again` (`ui.retryLabel` -> `resetQuestion(qi)`) when wrong; single quiet `Show answer` (`ui.showAnswerLabel` -> `reveal(qi)`) whenever `!solved && !revealed`; `Try it yourself` (`ui.practiceLabel` -> `resetQuestion(qi)`) when `revealed && !solved`; `replayLabel` toggle (`toggleReplay`, `aria-expanded`) always available. Auto-open inline replay on wrong via `isReplayOpen(qi)` derived default unless explicitly toggled.
+  - `score` counts solved questions, `firstTryScore` counts solved with `firstTry === true`, `answered` counts solved-or-revealed, `complete` is `score === questions.length`. `checkComplete()` runs after store mutations and completes `config.missionId` (`the-takeaway`) **only** when `complete` is true. `quiz__final` shows only when `complete` (stamp `finalTag`, score, `verdict()` string, first-try score, closing `finalLine`). When all questions are solved-or-revealed but `!complete`, non-blocking `partialTemplate` summary shows above cards and `links` remain visible below.
+- **`mechanismReplay` (`Alpine.data('mechanismReplay')`)**: local `loan` (`initialLoanState()` for create; `transitionLoan(initial, 'approve')` active loan for repay), local `flowShare` (initial 50), `view` via `BankingModel.loanView`, `allocation` via `BankingModel.allocationView`, `act`, `primary`, `setFlowShare`, `reset`. Never calls `$store.app.loanAction` or mission methods.
+  - `create` branch: two mini net rows (`assetLabel`/`depositLabel`, `data-replay-net` signed `+$24,000` or `$0`, `replay__row--deleted` on deletion), interest line hidden until `interestIncome > 0`, contextual primary (`Approve` -> `Spend` -> `Reset` to local idle) and local `Reset review`, plus `localNote`.
+  - `repay` branch: starts at local `approved`, `Repay principal` strikes/cancels principal to `$0` net with interest still hidden and `the-takeaway` unaffected, then `Pay interest` reveals `+$1,200` bank interest income, then `Reset review` returns to active `approved`.
+  - `flows` branch: housing (`share 0`) and business (`share 100`) preset buttons and two allocated `$` rows for the `$50,000` pool plus illustrative jobs and `localNote`.
+- **Model honesty rule:** `BankingModel.resetPrediction` marks any reset from an unsolved `revealed` state with `firstTry: false` and `attempts >= 1` so post-`Show answer` practice can still earn `solved` mastery (and chapter mission on Ch.0/Ch.1) but never inflates first-try counts.
+- **Acceptance:** covered by `m5` browser checks: wrong Q1 shows option-1 clue, leaves options enabled, hides correct tag/class, opens replay; Q1 replay and shared store loan phases move independently; Q2 replay hides interest at principalRepaid and shows `+$1,200` at repaid; Q3 Show answer -> Try it yourself -> correct gives `score` without increasing `firstTryScore`; all 3 solved shows `quiz__final` and masters `the-takeaway`; all-revealed shows partial summary and keeps links visible; reload restores `completed`, `loan`, `predictions`, and `quiz`; HUD Reset clears all; corrupt `localStorage` (`{bad` JSON or `__proto__`/invalid phase/huge attempts) reloads safely with 8 chapters and zero page errors.
 
 ## 10. Design system — "Dark Ledger"
 
@@ -190,39 +284,65 @@ All narrative beats below are drawn from the transcript; factual claims carry so
 
 ## 11. Alpine component inventory
 
-| Component | State (contract) | Key behavior |
+All mission-critical domain transitions live in pure `window.BankingModel` (`public/js/model.js`) and are called by store or pure local components.
+
+| Component | Owned state | Store interaction and contract |
 |---|---|---|
-| `store('app')` | `chapters[], active, progress` | fetch JSON, track scroll |
-| `progressRail` | `active` | intersect-driven, click/keyboard nav |
-| `ratioBar` | `shown, hover` | animate to 97/3 on entry |
-| `tAccount` | `step: idle/approved/spent/repaid`, `principal, interest` | paired-entry animation, strike-through destruction |
-| `lendingChart` | `series[], drawn, overlay` | SVG path draw animation, toggles |
-| `flowDiagram` | `route: house/business` | outcome panels populate |
-| `quizCard` | `answers{}, score` | instant feedback, keyboard-first |
-| `typewriter` | `text, pos` | hero terminal typing, respects reduced-motion |
+| `store('app')` | `chapters`, `ui`, `completed`, `loan`, `predictions`, `quiz`, `active`, `activeIndex`, `progress` | Loads `/api/chapters`, sanitizes/restores and saves `banking-demo-missions-v1`; getters `masteredCount`, `activeShortLabel`; methods `completeMission`, `loanView`, `loanAction` (masters `the-machine` at `spent`, `the-delete-key` at `repaid`, saves, never locks reading), prediction/quiz methods, `blockVisible` (`afterPrediction` checks `predictionRevealed` = `solved || revealed`), `isWideBlock`, `goToChapter`, `step`, `reducedMotion`, `resetProgress` (dispatches `banking:reset`). |
+| `progressRail` | none (reads store) | `go(id)` calls `goToChapter(id, false)`; template renders 8 dots, checkmarks, `railAria`, hover/focus labels. |
+| `prediction(config)` | `config`, `id` | Reads `store.predictionState(id)`; `pick`, `reveal`, `reset` delegate to store; passes optional `config.missionId` to `pickPrediction` only so mastery comes from solving. `statusText`/`tagFor`/`optClass` use `ui` labels. |
+| `typewriter(config)` | `lines`, `rendered`, `current`, `lineIdx`, `started`, `done`, `_timer` | Starts on `x-intersect`; `finish()` types full text instantly; `replay()` resets and restarts; `destroy()` clears timer; reduced motion finishes immediately. No mission hook (Ch.0 mastery is on `hook-prediction`). |
+| `ratioBar(config)` | `hover`, `selected`, `shown` | `activeIndex` prefers hovered segment else selected; `note` formats label + note; `toggle(i)` pins/unpins on click/tap with `aria-pressed`; survives `mouseleave`. No mission hook. |
+| `mythcards(config)` | `steps`, `debunk`, `reality`, `stamped`, `flipped` | `showBack()` flips and calls `completeMission('the-myth')`; `showFront()` returns to front; `resetCard()` resets local flip; `banking:reset` handled by `resetCard()` (unbinds mission state via store Reset). |
+| `tAccount(config)` | `hypothesis` (local index/null), `autoplay` timer | Pure view over `$store.app.loanView(config)` (`view` getter) and `loanAction(action)`. Never keeps local `step`. Exposes `tested`, `hyp`, `caption`, `actionLabel`, `primary()`, `act()`, `goTo(id, selector)` (focuses target enabled primary with `preventScroll`), `toggleAuto()` (reduced motion immediate to spent), `pause()`, `onGlobalReset()`, `destroy()`. |
+| `comic(config)` | `active` index | `currentPanel`, `isFirst`, `isLast`, `stepLabel` (`01 / 04`), `progressPct`, `select(i)`, `next()`, `prev()`. Local only; `banking:reset` resets `active = 0`. |
+| `lendingChart(config)` | `year`, `overlay`, `drawn`, `playing`, `_timer`, `compact` | Getters `idx`, `viewW` (720/340), `viewH` (330/230), `leftPad`, `rightPad`, `topPad`, `bottomPad`, `currentValues`, `caption`, `ariaSummary`; methods `init()`, `updateGeometry()` (ResizeObserver), `destroy()`, `x(i)`, `y(v)`, `linePath(data)` (handles 1-point baseline), `setYear(v)` (masters `money-flows` at `to` and pauses), `play()`, `pause()`, `toggleOverlay()` (no mission hook). |
+| `flowDiagram(config)` | `businessShare`, `tested` | `choosePreset(p)`, `isPreset(p)`, `setShare(v)`, `scenarioView(s)` (uses `BankingModel.allocationView`), `statusText`, `shareOutput`, `checkComplete()` (masters `the-fix` only after both extreme scenario IDs tested). Never deselects to null. |
+| `quizCard(config)` | `replayOpen` map | Store quiz wrapper (`init` calls `ensureQuiz`, `pick`, `reveal`, `resetQuestion`, `toggleReplay`, `isReplayOpen`, `optClass` gated on `revealed`, `tagFor`, `optionFeedback`, `score`, `firstTryScore`, `answered`, `complete`, `verdict()`). `checkComplete()` masters `the-takeaway` only at `score === questions.length`. |
+| `mechanismReplay(config)` | local `loan`, `flowShare` | Pure local `transitionLoan` and `allocationView` calls only. Methods `act`, `primary`, `setFlowShare`, `reset`; getters `view`, `allocation`, `primaryLabel`. Never touches store loan or missions. |
 
-## 12. Accessibility & performance budgets
+## 12. Accessibility, privacy, and performance budgets
 
-- Semantic sections with headings; every interactive element keyboard-operable with visible focus.
-- `prefers-reduced-motion`: all animations become instant state changes.
-- Color contrast ≥ 4.5:1 for text; green/amber never the *only* signal (icons/labels too).
-- Budgets: Alpine ≈ 15KB gz; our CSS+JS ≤ 120KB gz; zero webfonts; no images (all SVG); Lighthouse ≥ 95 across the board.
+- Semantic `<section>` chapters with real `<h2 class="chapter__title" tabindex="-1">` headings focused on chapter jump; every interactive control is a real `<button type="button">` or native `<input type="range">` or `<a>`. Interactive button heights are 44px or more across widgets.
+- Inactive flip faces use `inert`, `tabindex="-1"`, and `aria-hidden`. Blocks with `:focus-within` force opacity 1 and no transition so keyboard focus is never invisible. Rail labels appear on hover/focus as opaque tooltips and never sit permanently over card text.
+- `prefers-reduced-motion`: CSS transitions/animations ~0s, block opacity 1, JS instant typewriter, instant chart Play to 2011, and `auto` scroll behavior.
+- Color contrast targets >= 4.5:1; correct/wrong/deleted states pair color with text tags (`Correct`, `Your answer`, `Principal cancelled`), strike class + aria-label, or border changes (never color alone and no strike-through on quiz wrong options).
+- `aria-live="polite"` on short status regions only (chart caption, flow sr-only summary, quiz progress), keeping live announcements concise; hypothesis feedback sits outside the ledger caption live region.
+- Budgets and measured payload (`gzip -c` per file, measured 2026-12-22; `gzip -c -9` gives 20,250 B own CSS+JS):
+  - Our CSS + JS (`app.css` + `app.js` + `model.js`): budget `<= 120 * 1024` B gz (122,880 B); measured **20,396 B gz** (`8,524 + 9,078 + 2,794`) - pass.
+  - Vendored Alpine + Intersect: measured **16,818 B gz** (`16,237 + 581`); combined CSS+JS + vendor total **37,214 B gz**. `index.html` is 7,943 B gz.
+  - Zero webfont requests, zero image requests (inline SVG and CSS only). Lighthouse CLI score (target >= 95) is a budget target, not a measured result in this revision.
+- Privacy: progress is stored only in browser `localStorage` (`banking-demo-missions-v1`, schema version 1) and sanitized on load. No cookies, analytics, accounts, external requests, or server storage. HUD `Reset` clears local storage and all in-memory mission state.
 
 ## 13. QA & testing
 
-- `main_test.go`: `httptest` smoke tests — `/` 200, `/api/chapters` 200 + valid JSON, 404 handling, `-dev` parity.
-- `go vet` + `gofmt` clean.
-- Manual checklist: keyboard-only full pass, reduced-motion pass, mobile 360px pass, slow-3G pass.
+Automated checks that must pass before each guided-mission checkpoint commit:
 
-## 14. Milestones
+```sh
+gofmt -l .                         # must print nothing
+go vet ./...
+go test ./... -v                   # handler tests + content schema/order tests
+node --test tests/model.test.js    # pure BankingModel unit tests
+git diff --check
+```
 
-| # | Scope | Done when |
+- `main_test.go` (`httptest`): `/` 200 HTML, `/static/css/app.css` 200, `/api/chapters` 200 valid JSON for 8 chapters and non-empty id/title/blocks, ETag present and `If-None-Match` revalidation `304`, `/healthz` 200, unknown path 404.
+- `content_test.go` schema tests: `TestMissionScriptOrder` (`model.js` before `app.js` and served), `TestSharedUILabels` (`ui` keys non-empty via `/api/chapters`), `TestHookPredictionGating`, `TestKindsPredictionFirst`, `TestMythPredictionOrder`, `TestSharedLoanConfigs`, `TestFlowExplorationConfigs`, `TestTransferQuiz`. Prediction option checks enforce >=2-3 options, unique non-empty labels, non-empty feedback, valid integer `answer` index.
+- `tests/model.test.js` (`node:test`): loan lifecycle and invalid transitions, `loanView`, prediction pick/reveal/reset (including post-reveal practice never earning first-try credit), `hypothesisFeedback` withheld until outcome, `allocationView`, `formatTemplate` (missing tokens, repeats, falsy values, prototype keys), `formatSignedCurrency`, `isWideBlock`, and `sanitizeProgress` (including quiz map, `__proto__`, clamps).
+- Browser verification (headless Chrome via CDP against `-dev` on 8080 and the embedded production binary on 8091): complete 8/8 DOM-only mission pass, keyboard Tab/inert/Arrow/`j`/`k` checks, reduced-motion emulation, 360px / 1024px / 1629px layout checks with screenshots inspected, corrupt `localStorage` reloads, routes/statuses/ETag 304/404, and gzipped budget checks.
+- Human-only QA (physical device keyboard feel, OS-level Reduce Motion, macOS screen reader/VoiceOver, slow-3G throttling) is tracked in `DECISIONS.md` §3 and is **not** marked complete by automation.
+
+## 14. Guided-mission milestones (v0.2 numbering)
+
+These guided-mission milestones supersede the v0.1 build-phase labels and are committed and pushed individually to `origin main`:
+
+| # | Scope | Checkpoint commit |
 |---|---|---|
-| M1 | Skeleton | Go server + embed + `-dev`; design tokens; rail + progress bar; chapters render from JSON |
-| M2 | Ch.0–2 | typewriter, ratio bar, myth cards live with final copy |
-| M3 | Set-pieces | `tAccount` (Ch.3–4) + `lendingChart` (Ch.5) working end-to-end |
-| M4 | Ch.6–7 + quiz | full walkthrough complete; a11y + budgets pass |
-| M5 | Package | README, handler tests, single-binary build, preview link |
+| M1 | Pure model (`model.js`), Node tests, store mission/loan/prediction/quiz state + persistence, `j`/`k` guardrails, HUD/rail checkmarks, wide blocks, single-card myth inert | `feat: add mission state shell and interaction guardrails` |
+| M2 | Ch.0-2 predictions before explanation, remove legacy poll, typewriter real Skip/Replay buttons, ratio tap-pinned legend | `feat: gate chapters 0-2 on predictions before explanation` |
+| M3 | One shared loan across Ch.3-4 (`tAccount` over `store.loan`), hypothesis boxes, separate principal deletion and interest, user-driven comic, capital footnote | `feat: share one loan lifecycle across creation and repayment` |
+| M4 | Ch.5 `flows-prediction` + explorable chart with JSON data and compact mobile viewBox; Ch.6 `fix-prediction` + always-populated two-route allocation with two-extreme mastery | `feat: make money flows and credit allocation explorable` |
+| M5 | Ch.7 three transfer cases + store quiz + local `mechanismReplay`, post-reveal first-try fix, docs (`spec.md`, `README.md`, `DECISIONS.md`), full automated and production QA | `feat: add transfer mastery with inline mechanism replay` |
 
 ## 15. Facts & sources register
 
@@ -240,17 +360,15 @@ All narrative beats below are drawn from the transcript; factual claims carry so
 
 ## 16. Risks & mitigations
 
-- **Fact risk:** video simplifies (e.g., ignores bank capital constraints, payment-system settlement). → Mitigate with precise wording ("the *only legal reserve* limit is zero; banks are still constrained by capital rules and profitability") and a "go deeper" footnote per chapter.
-- **Scope creep on set-pieces:** T-account and chart are the two that must be great; the rest degrade gracefully to static cards if cut.
-- **Single-page weight:** 8 chapters + SVG in one file → keep assets inline-SVG, no images, no fonts; lazy-init charts on intersect.
+- **Fact risk:** video simplifies bank mechanics (e.g., implying reserves or capital never constrain lending). Mitigated in product copy: Ch.3 hypothesis tests what constrains credit, simulator footnote explicitly names Bank of England (2014) plus capital requirements, settlement/liquidity needs, funding costs, credit risk, borrower demand, and profitability; Ch.5 prediction asks what constrains credit with capital/settlement/profitability option. Remaining verbatim-quote and survey-source risks stay open in `DECISIONS.md` §2.
+- **False mastery or locked reading:** `Show answer` and `Try it yourself` paths are separated in `BankingModel` (`solved` vs `revealed`), post-reveal practice cannot earn false first-try credit, and unit tests assert both.
+- **Shared state leakage in Ch.4 or inline replays:** shared loan lives only in `store.loan` (Ch.3-4 carryover verified in browser tests); Ch.7 `mechanismReplay` uses purely local model calls and browser tests assert `store.loan.phase` unchanged while replay advances.
+- **Mobile set-piece overflow:** wide blocks use viewport-relative width formulas without fixed inner `min-width`, chart switches to compact `0 0 340 230` viewBox below 560px with `min-width: 0`, and 360px overflow checks run in headless Chrome.
 
-## 17. Open questions for the build round
+## 17. Open questions for the owner (unchanged; tracked in `DECISIONS.md`)
 
-1. Project/repo name — default: `banking-walkthrough`. OK?
-2. Deploy target later: your own VPS / Fly.io / just local `go run`? (Affects nothing in v1, single binary either way.)
-3. Include the optional `POST /api/visit` counter as a Go learning exercise, or keep the server pure-static?
-4. Keep the mini-poll in Ch.1 (user guesses first, stat reveals) — extra delight, tiny extra work. In or out?
+1. Project/repo name: module `banking-walkthrough`, directory `banking-demo` - keep or rename?
+2. Deploy target: VPS, Fly.io, or local `go run` only? (Single binary runs anywhere; nothing in the app depends on this choice.)
+3. Optional `POST /api/visit` counter as a Go learning exercise: off and not implemented by default, keeping the server pure GET/static. Include or leave out?
 
----
-
-*Next step: say "build" and I start at M1 with this spec as the contract.*
+Resolved during v0.2: Ch.1 legacy mini-poll is removed in favor of `kinds-prediction` gating the ratio bar, 84% reveal copy, and creator stat. Guided mission design and plan live in `docs/superpowers/specs/2026-12-22-guided-missions-design.md` and `docs/superpowers/plans/2026-12-22-guided-missions.md`.

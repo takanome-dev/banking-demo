@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
   <title>How Banking Really Works — An Interactive Walkthrough</title>
   <meta name="description" content="A 10-minute interactive scroll through how money is actually created: banks create deposits when they lend, destroy them on repayment, and steer the economy by where credit flows.">
   <link rel="stylesheet" href="/static/css/app.css">
@@ -521,34 +522,135 @@
               </ol>
             </template>
 
-            <!-- Ch.7: recap quiz -->
+            <!-- Ch.7: transfer quiz -->
             <template x-if="block.type === 'quiz'">
-              <div class="quiz" x-data="quizCard(block.config)" @banking:reset.window="picked = {}">
-                <p class="quiz__title">RECAP — THREE QUESTIONS</p>
+              <div class="quiz" x-data="quizCard(block.config)" @banking:reset.window="onGlobalReset()">
+                <div class="quiz__head">
+                  <p class="quiz__title" x-text="title"></p>
+                  <p class="quiz__progress" aria-live="polite" x-text="progressText"></p>
+                </div>
+                <div class="quiz__partial" data-quiz-partial x-show="showPartial" x-text="partialText"></div>
                 <template x-for="(q, qi) in questions" :key="qi">
-                  <div class="quiz__card">
+                  <div class="quiz__card" :data-q-index="qi" :class="cardClass(qi)">
                     <h4 class="quiz__q">
-                      <span class="quiz__qnum" x-text="'Q' + (qi + 1)"></span>
+                      <span class="quiz__qnum" x-text="caseTag(qi)"></span>
                       <span x-text="q.q"></span>
                     </h4>
                     <div class="quiz__opts">
                       <template x-for="(opt, oi) in q.options" :key="oi">
                         <button type="button" class="quiz__opt" :class="optClass(qi, oi)"
-                                :disabled="picked[qi] !== undefined" @click="pick(qi, oi)">
-                          <span x-text="opt"></span>
-                          <span class="quiz__mark" x-show="picked[qi] !== undefined && oi === q.answer" aria-hidden="true">✓</span>
+                                :disabled="qState(qi).solved || qState(qi).revealed" @click="pick(qi, oi)">
+                          <span class="quiz__opt-label" x-text="opt.label"></span>
+                          <span class="quiz__tag" x-show="tagFor(qi, oi) !== ''" x-text="tagFor(qi, oi)"></span>
                         </button>
                       </template>
                     </div>
-                    <p class="quiz__why" x-show="picked[qi] !== undefined" x-transition.opacity.duration.400ms x-text="q.why"></p>
+                    <p class="quiz__clue" x-show="qState(qi).picked !== null && !qState(qi).revealed" x-text="optionFeedback(qi)"></p>
+                    <p class="quiz__why" x-show="qState(qi).revealed" x-text="q.why"></p>
+                    <div class="quiz__actions">
+                      <button type="button" class="quiz__action quiz__action--primary" data-quiz-action="retry"
+                              x-show="isWrong(qi)" @click="resetQuestion(qi)" x-text="$store.app.ui.retryLabel"></button>
+                      <button type="button" class="quiz__action" data-quiz-action="reveal"
+                              x-show="!qState(qi).solved && !qState(qi).revealed" @click="reveal(qi)"
+                              x-text="$store.app.ui.showAnswerLabel"></button>
+                      <button type="button" class="quiz__action quiz__action--primary" data-quiz-action="practice"
+                              x-show="qState(qi).revealed && !qState(qi).solved" @click="resetQuestion(qi)"
+                              x-text="$store.app.ui.practiceLabel"></button>
+                      <button type="button" class="quiz__action quiz__action--quiet" data-quiz-action="replay"
+                              @click="toggleReplay(qi)" :aria-expanded="isReplayOpen(qi)" x-text="q.replayLabel"></button>
+                    </div>
+                    <div class="replay" :data-phase="view.phase" x-show="isReplayOpen(qi)" x-data="mechanismReplay(q.replay)"
+                         @banking:reset.window="reset()" x-transition.opacity.duration.200ms>
+                      <template x-if="config.kind === 'create'">
+                        <div class="replay__body">
+                          <div class="replay__grid">
+                            <div class="replay__row" :class="{ 'replay__row--deleted': view.principalDeleted }">
+                              <span x-text="config.assetLabel"></span>
+                              <strong data-replay-net x-text="fmtSigned(view.assetDelta)"></strong>
+                            </div>
+                            <div class="replay__row" :class="{ 'replay__row--deleted': view.principalDeleted }">
+                              <span x-text="config.depositLabel"></span>
+                              <strong data-replay-net x-text="fmtSigned(view.liabilityDelta)"></strong>
+                            </div>
+                          </div>
+                          <p class="replay__interest" data-replay-interest x-show="view.interestIncome > 0">
+                            <span x-text="config.interestIncomeLabel"></span>
+                            <strong data-replay-interest-amt x-text="fmtSigned(view.interestIncome)"></strong>
+                          </p>
+                          <div class="replay__controls">
+                            <button type="button" class="replay__btn replay__btn--primary" data-replay-primary
+                                    @click="primary()" x-text="primaryLabel"></button>
+                            <button type="button" class="replay__btn" data-replay-reset
+                                    @click="reset()" x-text="config.resetLabel"></button>
+                          </div>
+                          <p class="replay__note" x-text="config.localNote"></p>
+                        </div>
+                      </template>
+                      <template x-if="config.kind === 'repay'">
+                        <div class="replay__body">
+                          <div class="replay__grid">
+                            <div class="replay__row" :class="{ 'replay__row--deleted': view.principalDeleted }">
+                              <span x-text="config.assetLabel"></span>
+                              <strong data-replay-net x-text="fmtSigned(view.assetDelta)"></strong>
+                            </div>
+                            <div class="replay__row" :class="{ 'replay__row--deleted': view.principalDeleted }">
+                              <span x-text="config.depositLabel"></span>
+                              <strong data-replay-net x-text="fmtSigned(view.liabilityDelta)"></strong>
+                            </div>
+                          </div>
+                          <p class="replay__interest" data-replay-interest x-show="view.interestIncome > 0">
+                            <span x-text="config.interestIncomeLabel"></span>
+                            <strong data-replay-interest-amt x-text="fmtSigned(view.interestIncome)"></strong>
+                          </p>
+                          <div class="replay__controls">
+                            <button type="button" class="replay__btn replay__btn--primary" data-replay-primary
+                                    @click="primary()" x-text="primaryLabel"></button>
+                            <button type="button" class="replay__btn" data-replay-reset
+                                    @click="reset()" x-text="config.resetLabel"></button>
+                          </div>
+                          <p class="replay__note" x-text="config.localNote"></p>
+                        </div>
+                      </template>
+                      <template x-if="config.kind === 'flows'">
+                        <div class="replay__body">
+                          <div class="replay__presets">
+                            <button type="button" class="replay__btn" :aria-pressed="flowShare === 0"
+                                    @click="setFlowShare(0)" x-text="config.housingLabel"></button>
+                            <button type="button" class="replay__btn" :aria-pressed="flowShare === 100"
+                                    @click="setFlowShare(100)" x-text="config.businessLabel"></button>
+                          </div>
+                          <div class="replay__grid">
+                            <div class="replay__row">
+                              <span x-text="config.housingRowLabel"></span>
+                              <strong x-text="fmt(allocation.houseAmount)"></strong>
+                            </div>
+                            <div class="replay__row">
+                              <span x-text="config.businessRowLabel"></span>
+                              <strong x-text="fmt(allocation.businessAmount)"></strong>
+                            </div>
+                          </div>
+                          <p class="replay__jobs">
+                            <span x-text="config.jobsLabel"></span>
+                            <strong x-text="allocation.illustrativeJobs"></strong>
+                          </p>
+                          <div class="replay__controls">
+                            <button type="button" class="replay__btn" data-replay-reset
+                                    @click="reset()" x-text="config.resetLabel"></button>
+                          </div>
+                          <p class="replay__note" x-text="config.localNote"></p>
+                        </div>
+                      </template>
+                    </div>
                   </div>
                 </template>
-                <div class="quiz__final" x-show="complete" x-transition.opacity.duration.600ms>
+                <div class="quiz__final" x-show="complete" x-transition.opacity.duration.400ms>
+                  <p class="quiz__final-tag" x-text="config.finalTag"></p>
                   <p class="quiz__score">
-                    <span class="quiz__frac" x-text="score + '/' + questions.length"></span>
-                    <span x-text="verdict()"></span>
+                    <strong class="quiz__frac" x-text="score + '/' + questions.length"></strong>
+                    <span class="quiz__verdict" x-text="verdict()"></span>
                   </p>
-                  <p class="quiz__ledger">YOUR TIME → STORED → <em>devalued?</em></p>
+                  <p class="quiz__final-meta" x-text="finalScoreText"></p>
+                  <p class="quiz__ledger" x-text="config.finalLine"></p>
                 </div>
               </div>
             </template>

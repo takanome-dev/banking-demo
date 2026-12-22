@@ -516,14 +516,14 @@ Run full Go, Node, vet, gofmt, and browser checks. Commit and push checkpoint 4 
 - `quizCard(config)` uses store quiz methods. Local `replayOpen` map `{}` controls inline replay visibility. Methods/getters: `qState(qi)`, `pick(qi, oi)`, `reveal(qi)`, `resetQuestion(qi)`, `toggleReplay(qi)`, `optClass(qi, oi)`, `optionFeedback(qi)`, getters `score`, `firstTryScore`, `answered` (count of solved or revealed states), `complete` (`score === questions.length`), `verdict()`. `checkComplete()` after store mutations calls `completeMission(config.missionId || 'the-takeaway')` only when `complete` true.
 - `mechanismReplay(config)` local `loan` (initialized via `BankingModel.initialLoanState()` then `transitionLoan(..., 'approve')` for `repay` mode so review starts with an active loan), `flowShare` (50), methods `act(action)`, `setFlowShare(v)`, `reset()`. Getters `view` (`BankingModel.loanView(this.loan, config)` with `principal` default 24000, `interest` default 1200 for review) and `allocation` (`allocationView(flowShare, config.amount || 1000000, 10)`). Never calls `$store.app.loanAction` or mission methods.
 
-- [ ] **Step 1: Write failing Go quiz/replay schema tests and run RED.**
+- [x] **Step 1: Write failing Go quiz/replay schema tests and run RED.**
   - Ch.7 `quiz` block appears before the takeaway `paragraph` and `links`. `links` has no `afterPrediction`/`afterMission` gate.
   - `quiz.config.missionId === "the-takeaway"`, exactly 3 questions, no question string equal to Ch.1 prediction prompt, and all three questions do not use the old `10000` or fixed `$10,000` scenario (`q` strings must include new scenario context; assert first question contains `24,000` and second contains `6,000` and `1,200`).
   - Every question has >=3 option objects with distinct non-empty labels and non-empty unique feedback strings (assert feedback strings across options for a question are not all identical), valid `answer`, non-empty `why`, `replayLabel`, and valid `replay.kind` covering all three kinds `create`, `repay`, `flows` across the 3 questions.
 
 Run `go test ./... -run TestTransferQuiz -v` and confirm RED.
 
-- [ ] **Step 2: Update Chapter 7 JSON and reorder takeaway paragraph after quiz.**
+- [x] **Step 2: Update Chapter 7 JSON and reorder takeaway paragraph after quiz.**
 
 Exact scenarios:
 1. `A local bank approves a new $24,000 loan to a bakery. What appears on the banking system's books at that moment?`
@@ -544,7 +544,7 @@ Exact scenarios:
 
 Move takeaway paragraph after quiz without gate, so quiz challenge precedes explicit takeaway explanation (closing ledger stays inside quiz completion). `links` stays last and always visible. Run Go schema test GREEN.
 
-- [ ] **Step 3: Replace quiz controller/template and build `mechanismReplay`.**
+- [x] **Step 3: Replace quiz controller/template and build `mechanismReplay`.**
 
 Quiz card template requirements:
 - Header `.quiz__title` uses `config.title` (`x-text="title"`), plus small live progress `<p class="quiz__progress" aria-live="polite">` showing `score + '/' + questions.length` correct and `firstTryScore` first-try.
@@ -572,7 +572,7 @@ Final box visible when `answered === questions.length` or `complete`? Show a pro
 
 Remove old quiz verdict strings with em dash, remove `.quiz__opt--wrong` line-through rule and add `.quiz__opt--correct` etc consistent with prediction. Add CSS for `.replay`, `.replay__grid`, `.replay__flow`, `.quiz__card` state borders, `.quiz__actions` flex wrap, and `x-if` blocks styling.
 
-- [ ] **Step 4: Run Chapter 7 browser tests before docs.**
+- [x] **Step 4: Run Chapter 7 browser tests before docs.**
   - Fresh load: Q1 first option wrong or choose explicit wrong index deterministically (Q1 wrong is index 1). Verify wrong pick shows Q1 option-1-specific feedback, correct option index 0 does NOT get `--correct`, options remain enabled, inline replay opens (`display` not `none`), and `the-takeaway` not mastered.
   - In Q1 replay click Approve then Spend: review ledger changes independently and shared `store('app').loan.phase` remains unchanged (assert via `Alpine.store('app').loan` in CDP main world).
   - Click another option correct in Q1 without reset: `solved` true, score 1, why shown, options lock. Open `Replay mechanism` toggle on solved card still works.
@@ -581,7 +581,7 @@ Remove old quiz verdict strings with em dash, remove `.quiz__opt--wrong` line-th
   - Master all 3 -> `quiz__final` visible, `the-takeaway` mission mastered. Reload page -> persisted `completed`, loan, predictions, and quiz states restore without errors; Reset clears all and returns scrollable chapters still functional.
   - Inject corrupt `localStorage` JSON (`"{bad"`) and valid JSON with `__proto__` / invalid loan phase / huge attempts, reload both times: page renders all 8 chapters, no uncaught page errors, mission state falls back safely.
 
-- [ ] **Step 5: Update `spec.md`, `README.md`, and `DECISIONS.md` to match the shipped product.**
+- [x] **Step 5: Update `spec.md`, `README.md`, and `DECISIONS.md` to match the shipped product.**
 
 In `spec.md`:
 - Bump version note to `0.2 - 2026-12-22 guided missions revision` and status approved/implemented.
@@ -600,7 +600,7 @@ In `DECISIONS.md`:
 - Check off implemented Ch.3 capital/profitability footnote and ratio-bar touch reveal items with a short note pointing to M3/M2 commits or current code.
 - Keep owner decisions (repo name, deploy target, visit counter), transcript/fact verification (84% source and BoE verbatim quote), and human QA items unchecked unless genuinely verified by human. Do not mark human screen-reader or slow-3G QA complete based on automation.
 
-- [ ] **Step 6: Full automated, responsive, accessibility, and production verification.**
+- [x] **Step 6: Full automated, responsive, accessibility, and production verification.**
 
 Run unit/handler/lint checks:
 
@@ -630,7 +630,7 @@ Run embedded production build and smoke test (do not touch the user's `-dev` pro
 - Run binary from a different working directory without `-dev` and with `PORT=8091` in background, verify `/`, `/static/js/model.js`, `/static/js/app.js`, `/static/css/app.css`, `/api/chapters`, `/healthz` return 200, revalidation returns 304 with ETag, unknown route returns 404. Open `http://localhost:8091` in headless Chrome once and confirm 8 chapters render and a mission works from embedded assets. Kill only the 8091 test binary via PID and verify port closed.
 - Measure gzipped bytes of our own CSS + `app.js` + `model.js` using `gzip -c` sum; verify `< 120 * 1024` bytes and record actual measured byte count for README/final report. Also measure Alpine + Intersect gzipped and report total, confirming zero webfont/image requests.
 
-- [ ] **Step 7: Commit and push checkpoint 5.**
+- [x] **Step 7: Commit and push checkpoint 5.**
 
 ```bash
 git status --short

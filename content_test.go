@@ -566,3 +566,155 @@ func TestFlowExplorationConfigs(t *testing.T) {
 		t.Error("presets must include share 0 and share 100 whose ids match scenario IDs")
 	}
 }
+
+func TestTransferQuiz(t *testing.T) {
+	byID, _ := loadTestChapters(t)
+	ch7 := byID["the-takeaway"]
+	kindsPred, _, _ := findBlockByPredictionID(byID["three-kinds"], "kinds-prediction")
+	ch1Prompt := stringField(kindsPred.Config, "prompt")
+
+	quizIdx, paraIdx, linksIdx := -1, -1, -1
+	for i, b := range ch7.Blocks {
+		switch b.Type {
+		case "quiz":
+			quizIdx = i
+		case "paragraph":
+			if paraIdx == -1 {
+				paraIdx = i
+			}
+		case "links":
+			linksIdx = i
+		}
+	}
+	if quizIdx < 0 || paraIdx < 0 || linksIdx < 0 {
+		t.Fatalf("Ch.7 needs quiz, paragraph, links; got indices %d, %d, %d", quizIdx, paraIdx, linksIdx)
+	}
+	if !(quizIdx < paraIdx && paraIdx < linksIdx && linksIdx == len(ch7.Blocks)-1) {
+		t.Errorf("Ch.7 order must be quiz before takeaway paragraph before ungated links last, got quiz=%d para=%d links=%d total=%d", quizIdx, paraIdx, linksIdx, len(ch7.Blocks))
+	}
+	for _, i := range []int{quizIdx, paraIdx, linksIdx} {
+		if ch7.Blocks[i].AfterPrediction != "" || ch7.Blocks[i].AfterMission != "" {
+			t.Errorf("Ch.7 block %s must be ungated, got afterPrediction=%q afterMission=%q", ch7.Blocks[i].Type, ch7.Blocks[i].AfterPrediction, ch7.Blocks[i].AfterMission)
+		}
+	}
+
+	qc := ch7.Blocks[quizIdx].Config
+	if stringField(qc, "missionId") != "the-takeaway" {
+		t.Errorf("quiz missionId = %v, want the-takeaway", qc["missionId"])
+	}
+	for _, key := range []string{
+		"title", "correctLabel", "yourAnswerLabel", "caseTagTemplate", "progressTemplate",
+		"finalTag", "finalScoreTemplate", "finalLine", "partialTemplate",
+	} {
+		if strings.TrimSpace(stringField(qc, key)) == "" {
+			t.Errorf("quiz config missing %s", key)
+		}
+	}
+
+	qs, ok := qc["questions"].([]any)
+	if !ok || len(qs) != 3 {
+		t.Fatalf("quiz needs exactly 3 questions, got %d", len(qs))
+	}
+	if q0 := stringField(qs[0].(map[string]any), "q"); !strings.Contains(q0, "24,000") {
+		t.Errorf("Q1 must use new $24,000 bakery scenario, got %q", q0)
+	}
+	q1Text := stringField(qs[1].(map[string]any), "q")
+	if !strings.Contains(q1Text, "6,000") || !strings.Contains(q1Text, "1,200") {
+		t.Errorf("Q2 must mention $6,000 principal and $1,200 interest, got %q", q1Text)
+	}
+
+	wantAnswers := []float64{0, 2, 1}
+	wantKinds := []string{"create", "repay", "flows"}
+	seenKinds := map[string]bool{}
+
+	for i, raw := range qs {
+		q, ok := raw.(map[string]any)
+		if !ok {
+			t.Fatalf("question %d invalid", i)
+		}
+		qText := stringField(q, "q")
+		if strings.TrimSpace(qText) == "" || qText == ch1Prompt || qText == "Who creates most of the money?" {
+			t.Errorf("question %d reuses old quiz/poll prompt: %q", i, qText)
+		}
+		ans, ok := q["answer"].(float64)
+		if !ok || ans != wantAnswers[i] {
+			t.Errorf("question %d answer = %v, want %v (varied positions)", i, q["answer"], wantAnswers[i])
+		}
+		for _, key := range []string{"why", "replayLabel"} {
+			if strings.TrimSpace(stringField(q, key)) == "" {
+				t.Errorf("question %d missing %s", i, key)
+			}
+		}
+		opts, ok := q["options"].([]any)
+		if !ok || len(opts) < 3 {
+			t.Errorf("question %d needs >=3 option objects, got %v", i, q["options"])
+			continue
+		}
+		labels := map[string]bool{}
+		feedbacks := map[string]bool{}
+		for oi, oraw := range opts {
+			// Legacy string options fail type assertion.
+			opt, ok := oraw.(map[string]any)
+			if !ok {
+				t.Errorf("question %d option %d must be {label, feedback} object, got %T", i, oi, oraw)
+				continue
+			}
+			label := strings.TrimSpace(stringField(opt, "label"))
+			fb := strings.TrimSpace(stringField(opt, "feedback"))
+			if label == "" || fb == "" || labels[label] {
+				t.Errorf("question %d option %d empty or duplicate label, or empty feedback", i, oi)
+			}
+			labels[label] = true
+			feedbacks[fb] = true
+		}
+		if len(opts) >= 2 && len(feedbacks) == 1 {
+			t.Errorf("question %d option feedback strings must not all be identical", i)
+		}
+
+		rep, ok := q["replay"].(map[string]any)
+		if !ok {
+			t.Errorf("question %d missing replay config object", i)
+			continue
+		}
+		kind := stringField(rep, "kind")
+		seenKinds[kind] = true
+		if kind != wantKinds[i] {
+			t.Errorf("question %d replay.kind = %q, want %q", i, kind, wantKinds[i])
+		}
+		for _, key := range []string{"resetLabel", "localNote"} {
+			if strings.TrimSpace(stringField(rep, key)) == "" {
+				t.Errorf("question %d replay missing %s", i, key)
+			}
+		}
+		if kind == "create" || kind == "repay" {
+			for _, key := range []string{"principal", "interest"} {
+				if v, ok := rep[key].(float64); !ok || v <= 0 {
+					t.Errorf("question %d replay.%s must be positive number, got %v", i, key, rep[key])
+				}
+			}
+			for _, key := range []string{
+				"approveLabel", "spendLabel", "repayLabel", "interestLabel", "interestIncomeLabel",
+				"assetLabel", "depositLabel",
+			} {
+				if strings.TrimSpace(stringField(rep, key)) == "" {
+					t.Errorf("question %d loan replay missing %s", i, key)
+				}
+			}
+		}
+		if kind == "flows" {
+			if v, ok := rep["amount"].(float64); !ok || v <= 0 {
+				t.Errorf("flows replay amount must be positive number, got %v", rep["amount"])
+			}
+			for _, key := range []string{"housingLabel", "businessLabel", "housingRowLabel", "businessRowLabel", "jobsLabel"} {
+				if strings.TrimSpace(stringField(rep, key)) == "" {
+					t.Errorf("flows replay missing %s", key)
+				}
+			}
+		}
+	}
+	for _, k := range []string{"create", "repay", "flows"} {
+		if !seenKinds[k] {
+			t.Errorf("quiz replay kinds must cover %s", k)
+		}
+	}
+}

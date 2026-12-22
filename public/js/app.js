@@ -850,40 +850,215 @@ document.addEventListener('alpine:init', () => {
   }));
 
   /* ----------------------------------------------------------
-     quizCard — Ch.7 recap. Instant green/amber feedback with a
-     one-line explanation per question; keyboard-first (buttons).
+     quizCard - Ch.7 transfer mastery backed by $store.app.quiz.
+     Local state is only inline replay open/close overrides.
      ---------------------------------------------------------- */
   Alpine.data('quizCard', (config = {}) => ({
+    config,
     questions: config.questions || [],
-    picked: {}, // question index -> chosen option index
+    title: config.title || '',
+    replayOpen: {},
 
-    get answered() { return Object.keys(this.picked).length; },
-    get complete() { return this.answered === this.questions.length; },
+    init() {
+      this.$store.app.ensureQuiz(
+        this.questions.length,
+        this.questions.map((q) => (q.options || []).length),
+      );
+    },
+
+    qState(qi) { return this.$store.app.quizState(qi); },
+    isWrong(qi) {
+      const st = this.qState(qi);
+      return st.picked !== null && !st.solved && !st.revealed;
+    },
     get score() {
-      return this.questions.reduce((s, q, i) => s + (this.picked[i] === q.answer ? 1 : 0), 0);
+      return this.questions.reduce((sum, _, qi) => sum + (this.qState(qi).solved ? 1 : 0), 0);
+    },
+    get firstTryScore() {
+      return this.questions.reduce((sum, _, qi) => {
+        const st = this.qState(qi);
+        return sum + (st.solved && st.firstTry === true ? 1 : 0);
+      }, 0);
+    },
+    get answered() {
+      return this.questions.reduce((sum, _, qi) => {
+        const st = this.qState(qi);
+        return sum + (st.solved || st.revealed ? 1 : 0);
+      }, 0);
+    },
+    get complete() {
+      return this.questions.length > 0 && this.score === this.questions.length;
+    },
+    get showPartial() {
+      return !this.complete && this.questions.length > 0 &&
+        this.questions.every((_, qi) => {
+          const st = this.qState(qi);
+          return st.solved || st.revealed;
+        });
+    },
+    get progressText() {
+      return BankingModel.formatTemplate(this.config.progressTemplate, {
+        score: this.score,
+        total: this.questions.length,
+        firstTry: this.firstTryScore,
+      });
+    },
+    get finalScoreText() {
+      return BankingModel.formatTemplate(this.config.finalScoreTemplate, {
+        score: this.score,
+        total: this.questions.length,
+        firstTry: this.firstTryScore,
+      });
+    },
+    get partialText() {
+      return BankingModel.formatTemplate(this.config.partialTemplate, {
+        answered: this.answered,
+        score: this.score,
+        total: this.questions.length,
+      });
     },
 
     pick(qi, oi) {
-      if (this.picked[qi] === undefined) {
-        this.picked[qi] = oi;
-        if (this.complete) this.$store.app.completeMission('the-takeaway');
+      const q = this.questions[qi];
+      if (!q) return;
+      this.$store.app.pickQuiz(qi, oi, q.answer, (q.options || []).length);
+      this.checkComplete();
+    },
+    reveal(qi) {
+      const q = this.questions[qi];
+      if (!q) return;
+      this.$store.app.revealQuiz(qi, q.answer, (q.options || []).length);
+      this.checkComplete();
+    },
+    resetQuestion(qi) {
+      this.$store.app.resetQuiz(qi);
+      this.replayOpen = { ...this.replayOpen, [qi]: false };
+    },
+    toggleReplay(qi) {
+      this.replayOpen = { ...this.replayOpen, [qi]: !this.isReplayOpen(qi) };
+    },
+    isReplayOpen(qi) {
+      if (Object.prototype.hasOwnProperty.call(this.replayOpen, qi)) {
+        return this.replayOpen[qi] === true;
       }
+      return this.isWrong(qi);
     },
 
     optClass(qi, oi) {
-      if (this.picked[qi] === undefined) return '';
-      if (oi === this.questions[qi].answer) return 'quiz__opt--correct';
-      if (oi === this.picked[qi]) return 'quiz__opt--wrong';
-      return 'quiz__opt--dim';
+      const st = this.qState(qi);
+      const answer = this.questions[qi]?.answer;
+      if (st.revealed && oi === answer) return 'quiz__opt--correct';
+      if (st.picked === oi && !st.revealed && !st.solved) return 'quiz__opt--wrong';
+      if (st.revealed && oi !== answer) return 'quiz__opt--dim';
+      return '';
     },
-
+    cardClass(qi) {
+      const st = this.qState(qi);
+      if (st.solved) return 'quiz__card--correct';
+      if (st.picked !== null || st.revealed) return 'quiz__card--review';
+      return '';
+    },
+    tagFor(qi, oi) {
+      const st = this.qState(qi);
+      const answer = this.questions[qi]?.answer;
+      if (st.revealed && oi === answer) return this.config.correctLabel || '';
+      if (st.picked === oi && !st.revealed) return this.config.yourAnswerLabel || '';
+      return '';
+    },
+    optionFeedback(qi) {
+      const st = this.qState(qi);
+      const opt = this.questions[qi]?.options?.[st.picked];
+      return opt ? opt.feedback || '' : '';
+    },
+    caseTag(qi) {
+      return BankingModel.formatTemplate(this.config.caseTagTemplate, { n: qi + 1 });
+    },
+    checkComplete() {
+      if (this.complete) {
+        this.$store.app.completeMission(this.config.missionId || 'the-takeaway');
+      }
+    },
     verdict() {
       const n = this.questions.length;
-      if (this.score === n) return '— you see the machine now.';
-      if (this.score >= n - 1) return '— solid. One detail to revisit.';
-      return '— worth a re-scroll. The machine will wait.';
+      if (this.score === n) return '- you can operate and transfer the mechanism now.';
+      if (this.score === n - 1) return '- one mechanism left. Replay it inline and try again.';
+      return '- use the clues and inline ledgers to master each case.';
     },
+    onGlobalReset() { this.replayOpen = {}; },
   }));
+
+  /* ----------------------------------------------------------
+     mechanismReplay - purely local Ch.7 inline review simulator.
+     Never calls store loanAction or mission methods.
+     ---------------------------------------------------------- */
+  Alpine.data('mechanismReplay', (config = {}) => {
+    const freshLoan = () => config.kind === 'repay'
+      ? BankingModel.transitionLoan(BankingModel.initialLoanState(), 'approve')
+      : BankingModel.initialLoanState();
+
+    return {
+      config,
+      kind: config.kind || 'create',
+      loan: freshLoan(),
+      flowShare: 50,
+
+      get view() {
+        return BankingModel.loanView(this.loan, {
+          principal: 24000, interest: 1200, years: 1, ...this.config,
+        });
+      },
+      get allocation() {
+        const total = this.config.amount || 1000000;
+        const jobsPerMillion = Number.isFinite(this.config.jobsPerMillion)
+          ? this.config.jobsPerMillion
+          : 10 * (total / 1000000);
+        return BankingModel.allocationView(this.flowShare, total, jobsPerMillion);
+      },
+      get primaryLabel() {
+        const p = this.view.phase;
+        if (this.kind === 'repay') {
+          if (p === 'approved' || p === 'spent') return this.config.repayLabel;
+          if (p === 'principalRepaid') return this.config.interestLabel;
+          if (p === 'repaid') return this.config.resetLabel;
+          return this.config.approveLabel;
+        }
+        if (p === 'idle') return this.config.approveLabel;
+        if (p === 'approved') return this.config.spendLabel;
+        return this.config.resetLabel;
+      },
+
+      act(action) {
+        this.loan = BankingModel.transitionLoan(this.loan, action);
+      },
+      primary() {
+        const p = this.view.phase;
+        if (this.kind === 'repay') {
+          if (p === 'approved' || p === 'spent') this.act('repay-principal');
+          else if (p === 'principalRepaid') this.act('pay-interest');
+          else if (p === 'repaid') this.reset();
+          else this.act('approve');
+          return;
+        }
+        if (p === 'idle') this.act('approve');
+        else if (p === 'approved') this.act('spend');
+        else this.reset();
+      },
+      setFlowShare(v) {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return;
+        this.flowShare = Math.max(0, Math.min(100, Math.round(n)));
+      },
+      reset() {
+        this.loan = freshLoan();
+        this.flowShare = 50;
+      },
+      fmtSigned(n) { return BankingModel.formatSignedCurrency(n); },
+      fmt(n) {
+        const v = typeof n === 'number' && Number.isFinite(n) ? n : 0;
+        return '$' + v.toLocaleString('en-US');
+      },
+    };
+  });
 
   /* ----------------------------------------------------------
      mythcards — Ch.2. Textbook money-multiplier card gets stamped

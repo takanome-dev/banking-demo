@@ -662,45 +662,124 @@
       "lede": "You sell hours of your life for money. Money is your time, stored in a computer.",
       "blocks": [
         {
-          "type": "paragraph",
-          "text": "When new money is created to push prices up, the hours you already worked are quietly devalued. We cannot change a system we don't understand — and now you understand it."
-        },
-        {
           "type": "quiz",
           "config": {
+            "missionId": "the-takeaway",
+            "title": "FINAL CHECK // THREE NEW CASES",
+            "correctLabel": "Correct",
+            "yourAnswerLabel": "Your answer",
+            "caseTagTemplate": "Case {n}",
+            "progressTemplate": "{score}/{total} solved - {firstTry} on first try",
+            "finalTag": "LEDGER RECONCILED // 8 CHAPTER MECHANISMS",
+            "finalScoreTemplate": "{score}/{total} cases solved, {firstTry} first try",
+            "finalLine": "You can read how deposits are born and deleted, trace where credit goes, and explain why its direction changes lives.",
+            "partialTemplate": "Answer revealed on {answered}/{total} cases ({score}/{total} solved). Revealed cards stay open to read; use Try it yourself to master the remaining cases.",
             "questions": [
               {
-                "q": "Who creates most of the money?",
+                "q": "A local bank approves a new $24,000 loan to a bakery. What appears on the banking system's books at that moment?",
                 "options": [
-                  "The government",
-                  "Commercial banks",
-                  "The central bank"
+                  {
+                    "label": "Loan assets rise by $24,000 and new deposit money rises by $24,000",
+                    "feedback": "Approval writes the loan asset and matching deposit liability together."
+                  },
+                  {
+                    "label": "$24,000 is moved out of other savers' deposit accounts",
+                    "feedback": "That describes transferring existing deposits. At approval, other savers' balances are not debited while both net entries grow by $24,000. Try Approve in the replay below to watch both sides appear."
+                  },
+                  {
+                    "label": "Only cash in the bank vault increases by $24,000",
+                    "feedback": "Physical vault cash is not what gets typed into a deposit account. The new entries are an electronic loan asset and a deposit liability. Use the replay below to test approval."
+                  }
                 ],
-                "answer": 1,
-                "why": "Around 97% of money is commercial-bank money, created when banks lend."
+                "answer": 0,
+                "why": "Loan approval writes a new loan asset and a matching new deposit liability at the same time, without debiting an existing saver. Source: Bank of England, Money creation in the modern economy (2014).",
+                "replayLabel": "Replay mechanism",
+                "replay": {
+                  "kind": "create",
+                  "principal": 24000,
+                  "interest": 1200,
+                  "approveLabel": "Approve loan",
+                  "spendLabel": "Spend deposit",
+                  "repayLabel": "Repay principal",
+                  "interestLabel": "Pay interest",
+                  "interestIncomeLabel": "Bank interest income",
+                  "assetLabel": "Loan asset",
+                  "depositLabel": "Public deposits",
+                  "resetLabel": "Reset review",
+                  "localNote": "Local review simulator on a $24,000 loan. It never changes your chapter loan or mission score."
+                }
               },
               {
-                "q": "What happens to the principal when a loan is repaid?",
+                "q": "On that $24,000 bakery loan, the bakery repays $6,000 of principal and pays $1,200 of interest in the first year. Which entry is right?",
                 "options": [
-                  "It goes to the central bank",
-                  "It is destroyed",
-                  "It funds the next loan"
-                ],
-                "answer": 1,
-                "why": "Repayment shrinks the balance sheet — the money vanishes. The bank keeps the interest."
-              },
-              {
-                "q": "Where did most new money flow in the UK between 1997 and 2011?",
-                "options": [
-                  "Small business",
-                  "Manufacturing",
-                  "Property"
+                  {
+                    "label": "The full $7,200 vanishes from the loan contract",
+                    "feedback": "Interest does not reduce the loan contract. Only the principal portion cancels loan and deposit entries; interest is recorded separately as bank income. Test principal first in the replay below."
+                  },
+                  {
+                    "label": "The $1,200 interest is destroyed while the $6,000 principal becomes bank profit",
+                    "feedback": "That swaps the two roles. Principal repayment deletes matching loan and deposit entries, whereas interest is income the bank keeps rather than deposit money being deleted."
+                  },
+                  {
+                    "label": "The $6,000 principal cancels matching loan and deposit entries; the $1,200 is bank interest income",
+                    "feedback": "Principal cancellation and interest income stay strictly separate."
+                  }
                 ],
                 "answer": 2,
-                "why": "Mortgage lending exploded while business lending stayed nearly flat — and house prices followed the money."
+                "why": "Principal repayment shrinks both sides of bank balance sheets by the principal repaid, while interest is earned bank income separate from principal deletion. Source: Bank of England (2014).",
+                "replayLabel": "Replay mechanism",
+                "replay": {
+                  "kind": "repay",
+                  "principal": 24000,
+                  "interest": 1200,
+                  "approveLabel": "Approve loan",
+                  "spendLabel": "Spend deposit",
+                  "repayLabel": "Repay principal",
+                  "interestLabel": "Pay interest",
+                  "interestIncomeLabel": "Bank interest income",
+                  "assetLabel": "Loan asset",
+                  "depositLabel": "Public deposits",
+                  "resetLabel": "Reset review",
+                  "localNote": "Local review starts with an active $24,000 loan and deletes its full principal in one step. It never touches your chapter loan."
+                }
+              },
+              {
+                "q": "Two banks each create $50,000 of deposit money. One lends to resell an existing house; the other lends for bakery ovens and hiring. Why do the effects differ?",
+                "options": [
+                  {
+                    "label": "Only the business loan creates money; the house loan moves existing deposits",
+                    "feedback": "Both loans write new deposits into accounts. They diverge in where the new money goes and what it bids for, not in whether creation happens."
+                  },
+                  {
+                    "label": "Deposit creation works the same way, but the direction of credit changes price pressure, capacity, and jobs",
+                    "feedback": "Correct: same creation mechanism, different destination and real-economy effect."
+                  },
+                  {
+                    "label": "The house loan destroys money when the keys change hands",
+                    "feedback": "Paying a home seller transfers deposits to the seller's account; it does not delete them. Deletion happens when loan principal is repaid. Compare both allocation routes below."
+                  }
+                ],
+                "answer": 1,
+                "why": "Deposit creation is identical across loan types; the destination of credit determines whether new money bids up existing assets or builds productive capacity. Source: NEF, Where Does Money Come From?, and the source video.",
+                "replayLabel": "Replay mechanism",
+                "replay": {
+                  "kind": "flows",
+                  "amount": 50000,
+                  "housingLabel": "All to housing ($50k)",
+                  "businessLabel": "All to business ($50k)",
+                  "housingRowLabel": "Existing housing route",
+                  "businessRowLabel": "Business route",
+                  "jobsLabel": "illustrative jobs",
+                  "resetLabel": "Reset review",
+                  "localNote": "Local allocation review on a $50,000 pool. It never changes your mission state."
+                }
               }
             ]
           }
+        },
+        {
+          "type": "paragraph",
+          "text": "We sell hours of our lives for money, so money is stored time. When new money is created mainly to bid up existing assets, the hours you already worked quietly lose purchasing power. We cannot change a system we don't understand, and now you can read and operate its core mechanism."
         },
         {
           "type": "links",

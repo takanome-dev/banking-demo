@@ -1,7 +1,8 @@
 # Open decisions & loose ends
 
-Status after M1–M5 (all milestones committed, walkthrough complete end-to-end).
-Check items off as you go; hand the file back to the agent to execute.
+Status after guided-mission M1-M5 (guided-mission milestones implemented; older
+"M1-M5" labels referred to the v0.1 build phases). Check items off as you go;
+hand the file back to the agent to execute.
 
 ## 1. Decisions for the owner
 
@@ -40,16 +41,25 @@ Framed as a Go-learning exercise.
 
 - [ ] Keyboard-only full pass (Tab + Enter through the whole page;
       quiz/flow/tAccount are all buttons, so this should just work — verify feel)
+      Note: automated headless Chrome Tab/focus checks pass; human feel check still open.
 - [ ] Reduced-motion pass (macOS: System Settings → Accessibility → Reduce Motion;
       everything should become instant)
+      Note: automated CDP reduced-motion emulation checks pass; OS-level human check still open.
 - [ ] Slow-3G pass (DevTools throttling; page is ~22KB + 60KB JS, should be instant)
+      Note: not verified by automation; measured gzipped CSS+JS is 20,250 B and vendored Alpine+Intersect is 16,805 B.
 
 ## 4. Small polish (agent can do anytime)
 
-- [ ] Ch.3 footnote: add "banks are still constrained by capital rules and
+- [x] Ch.3 footnote: add "banks are still constrained by capital rules and
       profitability — the *legal reserve* requirement is what's zero" (spec §16
       mitigation, preempts economist nitpicks)
-- [ ] Confirm ratio-bar note reveals correctly on tap (touch devices)
+      Done (guided M3): shared `taccount` footnote in `content/chapters.json`
+      covers BoE 2014, capital requirements, settlement/liquidity, funding
+      costs, credit risk, borrower demand, and profitability.
+- [x] Confirm ratio-bar note reveals correctly on tap (touch devices)
+      Done (guided M2): ratio segments and real `<button>` legend items pin
+      notes on tap with `aria-pressed` and survive `mouseleave`; verified in
+      headless Chrome with touch emulation.
 
 ---
 

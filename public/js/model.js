@@ -130,10 +130,12 @@
 
   function resetPrediction(state) {
     if (!isRecord(state)) return initialPredictionState();
+    const seenUnsolvedAnswer = state.revealed === true && state.solved !== true;
+    const attempts = typeof state.attempts === 'number' ? state.attempts : 0;
     return {
       picked: null,
-      attempts: typeof state.attempts === 'number' ? state.attempts : 0,
-      firstTry: typeof state.firstTry === 'boolean' ? state.firstTry : null,
+      attempts: seenUnsolvedAnswer ? Math.max(1, attempts) : attempts,
+      firstTry: seenUnsolvedAnswer ? false : (typeof state.firstTry === 'boolean' ? state.firstTry : null),
       solved: false,
       revealed: false,
     };

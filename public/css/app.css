@@ -1507,84 +1507,293 @@ kbd {
 .timeline__text { font-size: 0.88rem; color: var(--muted); }
 
 /* ============================================================
-   Ch.7 — Quiz
+   Ch.7 - Transfer quiz and local inline mechanism replay
    ============================================================ */
-.quiz { max-width: var(--setpiece-w); margin: 0 auto; }
+.quiz { display: flex; flex-direction: column; }
+.quiz__head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
 .quiz__title {
-  margin: 0 0 1rem;
+  margin: 0;
   font-family: var(--mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.22em;
-  color: var(--muted);
+  font-size: 0.74rem;
+  letter-spacing: 0.16em;
+  color: var(--green);
+}
+.quiz__progress {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.quiz__partial {
+  margin-bottom: 1rem;
+  padding: 0.8rem 0.95rem;
+  background: color-mix(in srgb, var(--amber) 8%, var(--surface));
+  border-left: 2px solid var(--amber);
+  border-radius: 4px;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  color: var(--ink);
 }
 .quiz__card {
   padding: 1.25rem 1.4rem;
   background: var(--surface);
-  border: var(--hairline);
+  border: 1px solid color-mix(in srgb, var(--muted) 25%, transparent);
   border-radius: 8px;
+  transition: border-color 200ms ease;
 }
 .quiz__card + .quiz__card { margin-top: 1rem; }
-.quiz__q { margin: 0 0 0.9rem; font-size: 1.05rem; display: flex; gap: 0.7rem; }
-.quiz__qnum { font-family: var(--mono); font-size: 0.8rem; color: var(--amber); padding-top: 0.2em; }
-.quiz__opts { display: flex; flex-wrap: wrap; gap: 0.6rem; }
-.quiz__opt {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font: inherit;
+.quiz__card--correct { border-color: color-mix(in srgb, var(--green) 55%, transparent); }
+.quiz__card--review { border-color: color-mix(in srgb, var(--amber) 55%, transparent); }
+.quiz__q {
+  margin: 0 0 0.95rem;
+  font-size: 1.06rem;
+  line-height: 1.4;
+  display: flex;
+  gap: 0.75rem;
+  align-items: baseline;
+}
+.quiz__qnum {
   font-family: var(--mono);
-  font-size: 0.88rem;
-  padding: 0.6rem 1rem;
+  font-size: 0.72rem;
+  text-transform: none;
+  color: var(--amber);
+  white-space: nowrap;
+}
+.quiz__opts { display: flex; flex-direction: column; gap: 0.6rem; }
+.quiz__opt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 48px;
+  padding: 0.7rem 0.95rem;
+  font: inherit;
+  font-family: var(--sans);
+  font-size: 0.92rem;
+  line-height: 1.4;
+  text-align: left;
   color: var(--ink);
   background: var(--bg);
   border: var(--hairline);
   border-radius: 6px;
   cursor: pointer;
-  transition: border-color 200ms, color 200ms, opacity 200ms;
+  transition: border-color 160ms, background-color 160ms, color 160ms, opacity 160ms;
 }
-.quiz__opt:not(:disabled):hover { border-color: var(--green); color: var(--green); }
+.quiz__opt:not(:disabled):hover { border-color: var(--green); }
 .quiz__opt:disabled { cursor: default; }
+.quiz__opt-label { flex: 1 1 auto; min-width: 0; }
+.quiz__tag {
+  display: inline-block;
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: 0.66rem;
+  letter-spacing: 0.04em;
+  padding: 0.2rem 0.45rem;
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  white-space: nowrap;
+}
 .quiz__opt--correct {
-  border-color: var(--green);
+  border-color: color-mix(in srgb, var(--green) 65%, transparent);
+  background: color-mix(in srgb, var(--green) 10%, var(--bg));
   color: var(--green);
-  box-shadow: 0 0 10px color-mix(in srgb, var(--green) 25%, transparent);
 }
 .quiz__opt--wrong {
-  border-color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 70%, transparent);
+  background: color-mix(in srgb, var(--amber) 9%, var(--bg));
   color: var(--amber);
-  text-decoration: line-through;
+  text-decoration: none;
 }
-.quiz__opt--dim { opacity: 0.4; }
-.quiz__why {
-  margin: 0.9rem 0 0;
-  padding-top: 0.75rem;
-  border-top: var(--hairline);
+.quiz__opt--dim { opacity: 0.6; }
+.quiz__clue {
+  margin: 0.85rem 0 0;
+  padding: 0.7rem 0.85rem;
+  background: color-mix(in srgb, var(--amber) 7%, var(--bg));
+  border-left: 2px solid var(--amber);
+  border-radius: 4px;
   font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.quiz__why {
+  margin: 0.85rem 0 0;
+  padding: 0.7rem 0.85rem;
+  background: color-mix(in srgb, var(--green) 7%, var(--bg));
+  border-left: 2px solid var(--green);
+  border-radius: 4px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ink);
+}
+.quiz__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-top: 0.95rem;
+}
+.quiz__action {
+  font-family: var(--mono);
+  font-size: 0.78rem;
+  min-height: 44px;
+  padding: 0.5rem 0.85rem;
+  color: var(--ink);
+  background: var(--bg);
+  border: var(--hairline);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 160ms, color 160ms, background-color 160ms;
+}
+.quiz__action:hover { border-color: var(--green); color: var(--green); }
+.quiz__action--primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--bg);
+  font-weight: 700;
+}
+.quiz__action--primary:hover { color: var(--bg); filter: brightness(1.08); }
+.quiz__action--quiet { background: transparent; color: var(--muted); }
+.quiz__action--quiet:hover { color: var(--ink); }
+
+.replay {
+  margin-top: 1rem;
+  padding: 0.95rem 1rem;
+  background: var(--bg);
+  border: var(--hairline);
+  border-left: 3px solid color-mix(in srgb, var(--green) 60%, transparent);
+  border-radius: 6px;
+}
+.replay__body { display: flex; flex-direction: column; gap: 0.75rem; }
+.replay__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+}
+@media (min-width: 560px) {
+  .replay__grid { grid-template-columns: 1fr 1fr; }
+}
+.replay__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
   color: var(--muted);
 }
-.quiz__final {
-  margin-top: 1.5rem;
-  padding: 1.5rem;
-  text-align: center;
-  background: color-mix(in srgb, var(--green) 6%, var(--surface));
+.replay__row strong { font-size: 0.95rem; color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.replay__row--deleted {
+  border-color: color-mix(in srgb, var(--red) 55%, transparent);
+  background: color-mix(in srgb, var(--red) 7%, var(--surface));
+}
+.replay__row--deleted strong { color: var(--red); }
+.replay__interest, .replay__jobs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 5px;
+  font-family: var(--mono);
+  font-size: 0.78rem;
+}
+.replay__interest {
+  background: color-mix(in srgb, var(--green) 10%, var(--surface));
   border: 1px solid color-mix(in srgb, var(--green) 40%, transparent);
+  color: var(--green);
+}
+.replay__interest strong { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.replay__jobs { background: var(--surface); border: var(--hairline); color: var(--muted); }
+.replay__jobs strong { color: var(--ink); font-size: 0.95rem; }
+.replay__presets { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.replay__presets .replay__btn[aria-pressed="true"] {
+  border-color: var(--green);
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 10%, var(--bg));
+}
+.replay__controls { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.replay__btn {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: var(--hairline);
+  border-radius: 6px;
+  cursor: pointer;
+}
+.replay__btn:hover { border-color: var(--green); }
+.replay__btn--primary {
+  background: var(--green);
+  border-color: var(--green);
+  color: var(--bg);
+  font-weight: 700;
+}
+.replay__btn--primary:hover { color: var(--bg); }
+.replay__note {
+  margin: 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.quiz__final {
+  margin-top: 1.25rem;
+  padding: 1.4rem 1.5rem;
+  background: color-mix(in srgb, var(--green) 7%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--green) 50%, transparent);
   border-radius: 8px;
 }
-.quiz__score { margin: 0; font-size: 1.05rem; }
+.quiz__final-tag {
+  margin: 0 0 0.75rem;
+  font-family: var(--mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  color: var(--green);
+}
+.quiz__score {
+  margin: 0;
+  font-size: 1.08rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
 .quiz__frac {
   font-family: var(--mono);
-  font-weight: 700;
+  font-size: 1.3rem;
+  margin-right: 0.35rem;
   color: var(--green);
-  text-shadow: var(--glow);
+  font-variant-numeric: tabular-nums;
 }
-.quiz__ledger {
-  margin: 1rem 0 0;
+.quiz__final-meta {
+  margin: 0.5rem 0 0;
   font-family: var(--mono);
-  font-size: clamp(0.85rem, 3vw, 1.05rem);
-  letter-spacing: 0.1em;
+  font-size: 0.78rem;
   color: var(--muted);
 }
-.quiz__ledger em { color: var(--amber); font-style: normal; }
+.quiz__ledger {
+  margin: 0.9rem 0 0;
+  padding-top: 0.85rem;
+  border-top: var(--hairline);
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--ink);
+}
 
 /* ============================================================
    Ch.7 — Links

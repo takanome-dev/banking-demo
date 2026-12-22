@@ -136,7 +136,8 @@ test('prediction explicit reveal, reset, and invalid indices behave honestly', (
   assert.deepEqual(retried, { picked: null, attempts: 1, firstTry: false, solved: false, revealed: false });
 
   const retriedFromReveal = M.resetPrediction(revealed);
-  assert.deepEqual(retriedFromReveal, { picked: null, attempts: 0, firstTry: null, solved: false, revealed: false });
+  // Seeing the answer without solving disqualifies a later first-try claim.
+  assert.deepEqual(retriedFromReveal, { picked: null, attempts: 1, firstTry: false, solved: false, revealed: false });
 
   assert.equal(M.pickPrediction(start, -1, 2, 3), start);
   assert.equal(M.pickPrediction(start, 3, 2, 3), start);
@@ -222,4 +223,48 @@ test('sanitizeProgress validates persistence and blocks prototype pollution', ()
   assert.deepEqual(badLoan.loan, { phase: 'idle', repayFrom: null });
   const mismatchedRepayFrom = M.sanitizeProgress({ version: 1, loan: { phase: 'approved', repayFrom: 'spent' } }, ['the-hook']);
   assert.deepEqual(mismatchedRepayFrom.loan, { phase: 'approved', repayFrom: null });
+});
+
+test('post-reveal practice never earns first-try credit', () => {
+  const answer = 2, count = 3;
+  let s = M.initialPredictionState();
+  s = M.revealPrediction(s, answer, count);
+  assert.equal(s.revealed, true);
+  assert.equal(s.solved, false);
+  assert.equal(s.firstTry, null);
+
+  s = M.resetPrediction(s);
+  s = M.pickPrediction(s, answer, answer, count);
+  assert.equal(s.solved, true, 'practice after Show answer still earns solved mastery');
+  assert.notEqual(s.firstTry, true, 'practice after seeing answer must not count as first try');
+
+  // Wrong-then-retry without reveal also never counts as first try.
+  let w = M.pickPrediction(M.initialPredictionState(), 0, answer, count);
+  w = M.resetPrediction(w);
+  w = M.pickPrediction(w, answer, answer, count);
+  assert.equal(w.solved, true);
+  assert.equal(w.firstTry, false);
+});
+
+test('sanitizeProgress sanitizes quiz map entries and blocks prototype keys', () => {
+  const raw = {
+    version: 1,
+    completed: { 'the-takeaway': true, bogus: true },
+    loan: { phase: 'exploded', repayFrom: 'idle' },
+    predictions: {},
+    quiz: {
+      0: { picked: 2, attempts: 99999, firstTry: false, solved: true, revealed: true },
+      1: { picked: 'two', attempts: 'many' },
+      __proto__: { picked: 0, attempts: 0, solved: true, revealed: true },
+      extraKey: { picked: 0, attempts: 1 },
+    },
+  };
+  const clean = M.sanitizeProgress(JSON.parse(JSON.stringify(raw)), ['the-takeaway', 'the-hook']);
+  assert.deepEqual(clean.completed, { 'the-takeaway': true });
+  assert.equal(clean.loan.phase, 'idle');
+  assert.equal(clean.quiz['0'].picked, 2);
+  assert.equal(clean.quiz['0'].attempts, 100, 'attempts clamped to max 100');
+  assert.equal(clean.quiz['1'], undefined, 'malformed quiz entry dropped');
+  assert.equal(clean.quiz.extraKey, undefined, 'non-numeric quiz key dropped');
+  assert.equal(Object.prototype.hasOwnProperty.call(clean.quiz, '__proto__'), false);
 });
