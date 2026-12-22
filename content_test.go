@@ -245,3 +245,142 @@ func TestMythPredictionOrder(t *testing.T) {
 		t.Error("interest-rate paragraph must have afterMission the-myth")
 	}
 }
+
+func TestSharedLoanConfigs(t *testing.T) {
+	byID, _ := loadTestChapters(t)
+	createCh := byID["the-machine"]
+	repayCh := byID["the-delete-key"]
+	createT, createIdx, ok1 := findTAccountIndex(createCh)
+	repayT, repayIdx, ok2 := findTAccountIndex(repayCh)
+	if !ok1 || !ok2 {
+		t.Fatal("both chapters need a taccount block")
+	}
+	if stringField(createT.Config, "mode") != "create" || stringField(repayT.Config, "mode") != "repay" {
+		t.Errorf("taccount modes = %v / %v, want create / repay", createT.Config["mode"], repayT.Config["mode"])
+	}
+	for _, key := range []string{"principal", "interest", "years"} {
+		a, okA := createT.Config[key].(float64)
+		b, okB := repayT.Config[key].(float64)
+		if !okA || !okB || a <= 0 || a != b {
+			t.Errorf("shared numeric %s mismatch: create=%v repay=%v", key, createT.Config[key], repayT.Config[key])
+		}
+	}
+
+	commonLabels := []string{
+		"resetLabel", "backLabel", "locationTitle", "borrowerLabel", "sellerLabel",
+		"settlementNote", "moneyStockLabel", "footnote", "bankLabel", "assetTitle",
+		"assetSub", "liabilityTitle", "liabilitySub", "loanEntryLabel", "depositEntryLabel",
+		"netLabel", "moneyDeletedTag", "interestTag", "matchedTag", "differedTag",
+		"hypothesisStatus", "changeHypothesisLabel",
+	}
+	createLabels := []string{
+		"carryLabel", "autoLabel", "pauseLabel", "approveLabel", "spendLabel",
+	}
+	repayLabels := []string{
+		"setupNote", "setupApproveLabel", "reviewCreateLabel", "spendFirstLabel",
+		"interestNote", "repayPrincipalLabel", "payInterestLabel", "replayLabel",
+	}
+	for _, tc := range []struct {
+		name   string
+		cfg    map[string]any
+		labels []string
+	}{{"create", createT.Config, append(append([]string{}, commonLabels...), createLabels...)},
+		{"repay", repayT.Config, append(append([]string{}, commonLabels...), repayLabels...)}} {
+		for _, key := range tc.labels {
+			if strings.TrimSpace(stringField(tc.cfg, key)) == "" {
+				t.Errorf("%s taccount config missing %s", tc.name, key)
+			}
+		}
+		foot := strings.ToLower(stringField(tc.cfg, "footnote"))
+		if !strings.Contains(foot, "capital") || !strings.Contains(foot, "profit") ||
+			(!strings.Contains(foot, "bank of england") && !strings.Contains(foot, "boe")) {
+			t.Errorf("%s footnote should cover capital, profitability, and Bank of England attribution: %q", tc.name, foot)
+		}
+		captions, ok := tc.cfg["captions"].(map[string]any)
+		if !ok {
+			t.Errorf("%s config missing captions map", tc.name)
+		} else {
+			for _, phase := range []string{"idle", "approved", "spent", "principalRepaid", "repaid"} {
+				if strings.TrimSpace(stringField(captions, phase)) == "" {
+					t.Errorf("%s captions missing %s", tc.name, phase)
+				}
+			}
+		}
+		hyp, ok := tc.cfg["hypothesis"].(map[string]any)
+		if !ok {
+			t.Errorf("%s config missing hypothesis object", tc.name)
+			continue
+		}
+		if strings.TrimSpace(stringField(hyp, "prompt")) == "" {
+			t.Errorf("%s hypothesis missing prompt", tc.name)
+		}
+		opts, ok := hyp["options"].([]any)
+		if !ok || len(opts) < 2 {
+			t.Errorf("%s hypothesis needs at least 2 options", tc.name)
+			continue
+		}
+		matchesCount := 0
+		seenLabels := map[string]bool{}
+		for i, raw := range opts {
+			opt, ok := raw.(map[string]any)
+			if !ok {
+				t.Errorf("%s hypothesis option %d invalid", tc.name, i)
+				continue
+			}
+			label := stringField(opt, "label")
+			if label == "" || seenLabels[label] || strings.TrimSpace(stringField(opt, "feedback")) == "" {
+				t.Errorf("%s hypothesis option %d empty/duplicate label or feedback", tc.name, i)
+			}
+			seenLabels[label] = true
+			m, ok := opt["matches"].(bool)
+			if !ok {
+				t.Errorf("%s hypothesis option %d matches must be boolean", tc.name, i)
+			} else if m {
+				matchesCount++
+			}
+		}
+		if matchesCount != 1 {
+			t.Errorf("%s hypothesis must have exactly one matches:true option, got %d", tc.name, matchesCount)
+		}
+	}
+
+	if createIdx != 0 || createCh.Blocks[1].Type != "paragraph" ||
+		createCh.Blocks[1].AfterPrediction != "" || createCh.Blocks[1].AfterMission != "" {
+		t.Errorf("Ch.3 taccount must be first with ungated paragraph directly after, got %+v", createCh.Blocks[:2])
+	}
+	for _, b := range createCh.Blocks[createIdx+2:] {
+		if b.Type != "stat" && b.Type != "quote" {
+			t.Errorf("unexpected Ch.3 block after explanation paragraph: %s", b.Type)
+		}
+	}
+	if repayIdx != 0 || repayCh.Blocks[1].Type != "comic" || repayCh.Blocks[2].Type != "paragraph" ||
+		repayCh.Blocks[2].AfterPrediction != "" || repayCh.Blocks[2].AfterMission != "" {
+		t.Errorf("Ch.4 order must be taccount, comic, ungated paragraph, got %+v", repayCh.Blocks)
+	}
+	comicCfg := repayCh.Blocks[1].Config
+	for _, key := range []string{"title", "prevLabel", "nextLabel"} {
+		if strings.TrimSpace(stringField(comicCfg, key)) == "" {
+			t.Errorf("comic config missing %s", key)
+		}
+	}
+	panels, _ := comicCfg["panels"].([]any)
+	plabels, _ := comicCfg["panelLabels"].([]any)
+	if len(panels) < 4 || len(plabels) != len(panels) {
+		t.Errorf("comic needs >=4 panels and matching panelLabels, got %d and %d", len(panels), len(plabels))
+	}
+	for i, raw := range plabels {
+		s, _ := raw.(string)
+		if strings.TrimSpace(s) == "" {
+			t.Errorf("comic panelLabels[%d] empty", i)
+		}
+	}
+}
+
+func findTAccountIndex(ch testChapter) (testBlock, int, bool) {
+	for i, b := range ch.Blocks {
+		if b.Type == "taccount" {
+			return b, i, true
+		}
+	}
+	return testBlock{}, -1, false
+}

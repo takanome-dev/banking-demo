@@ -6,6 +6,13 @@ const M = require('../public/js/model.js');
 
 const cfg = { principal: 10000, interest: 2000, years: 5 };
 
+test('formatSignedCurrency formats positive, zero, and negative amounts', () => {
+  assert.equal(M.formatSignedCurrency(10000), '+$10,000');
+  assert.equal(M.formatSignedCurrency(0), '$0');
+  assert.equal(M.formatSignedCurrency(-1200), '-$1,200');
+  assert.equal(M.formatSignedCurrency(Number.NaN), '$0');
+});
+
 test('loan lifecycle creates, moves, and deletes principal separately from interest', () => {
   let s = M.initialLoanState();
   assert.deepEqual(s, { phase: 'idle', repayFrom: null });

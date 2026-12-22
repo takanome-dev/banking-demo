@@ -77,7 +77,7 @@
                :data-gated="(block.afterPrediction || block.afterMission) ? 'true' : 'false'"
                x-show="$store.app.blockVisible(block)"
                x-transition.opacity.duration.250ms
-               x-intersect.once.threshold.25="$el.classList.add('is-revealed')">
+               x-intersect.once.threshold.1="$el.classList.add('is-revealed')">
 
             <!-- Copy blocks (final) -->
             <template x-if="block.type === 'paragraph'">
@@ -214,52 +214,149 @@
 
             <!-- Ch.3–4: double-entry T-account simulator -->
             <template x-if="block.type === 'taccount'">
-              <div class="tacct" x-data="tAccount(block.config)" :data-step="step" :data-mode="mode"
-                   @banking:reset.window="reset()">
-                <div class="tacct__ledger">
-                  <p class="tacct__bank">FIRST DEMO BANK — BALANCE SHEET</p>
+              <div class="tacct" x-data="tAccount(block.config)" :data-step="view.phase" :data-mode="mode"
+                   @banking:reset.window="onGlobalReset()">
+                <div class="tacct__hyp" x-show="config.hypothesis">
+                  <p class="tacct__hyp-prompt" x-text="config.hypothesis.prompt"></p>
+                  <div class="tacct__hyp-opts">
+                    <template x-for="(opt, i) in hypothesisOptions" :key="i">
+                      <button type="button" class="tacct__hyp-opt"
+                              :class="{ 'tacct__hyp-opt--picked': hypothesis === i }"
+                              :aria-pressed="hypothesis === i" @click="pickHypothesis(i)" x-text="opt.label"></button>
+                    </template>
+                  </div>
+                  <p class="tacct__hyp-status" x-show="!(tested && hypothesis !== null)" x-text="config.hypothesisStatus"></p>
+                  <div class="tacct__hyp-verdict" x-show="tested && hypothesis !== null">
+                    <span class="tacct__hyp-verdict-tag" x-text="hyp.matches ? config.matchedTag : config.differedTag"></span>
+                    <p class="tacct__hyp-verdict-text" x-text="hyp.feedback"></p>
+                  </div>
+                  <button type="button" class="tacct__btn tacct__btn--small" x-show="hypothesis !== null"
+                          @click="hypothesis = null" x-text="config.changeHypothesisLabel"></button>
+                </div>
+
+                <div class="tacct__setup" data-tacct-setup x-show="mode === 'repay' && view.phase === 'idle'">
+                  <p class="tacct__setup-note" x-text="config.setupNote"></p>
+                  <div class="tacct__setup-actions">
+                    <button type="button" class="tacct__btn tacct__btn--primary" @click="act('approve')"
+                            x-text="config.setupApproveLabel"></button>
+                    <button type="button" class="tacct__btn" data-tacct-review-create
+                            @click="goTo('the-machine', '.tacct')" x-text="config.reviewCreateLabel"></button>
+                  </div>
+                </div>
+
+                <div class="tacct__panel">
+                  <p class="tacct__bank" x-text="config.bankLabel"></p>
                   <div class="tacct__cols">
                     <div class="tacct__col" data-side="assets">
-                      <h3 class="tacct__side">ASSETS <span>what the bank owns</span></h3>
-                      <div class="tacct__entry tacct__entry--loan" x-show="step !== 'idle'" x-transition.duration.400ms>
-                        <span class="tacct__desc">Your loan contract</span>
-                        <span class="tacct__amt" x-text="'+' + fmt(principal)"></span>
+                      <h3 class="tacct__side"><b class="tacct__side-title" x-text="config.assetTitle"></b>
+                        <span x-text="config.assetSub"></span></h3>
+                      <div class="tacct__entries" role="list">
+                        <div class="tacct__entry tacct__entry--loan" role="listitem" x-show="view.showEntries"
+                             :class="{ 'tacct__entry--deleted': view.principalDeleted }"
+                             :aria-label="entryAria(config.loanEntryLabel)">
+                          <span class="tacct__desc" x-text="config.loanEntryLabel"></span>
+                          <span class="tacct__amt" x-text="fmtSigned(view.principal)"></span>
+                        </div>
+                      </div>
+                      <div class="tacct__net">
+                        <span x-text="config.netLabel"></span>
+                        <strong class="tacct__net-val" data-net="assets" x-text="fmtSigned(view.assetDelta)"></strong>
                       </div>
                     </div>
                     <div class="tacct__col" data-side="liabilities">
-                      <h3 class="tacct__side">LIABILITIES <span>what the bank owes</span></h3>
-                      <div class="tacct__entry tacct__entry--dep" x-show="step !== 'idle'" x-transition.duration.400ms>
-                        <span class="tacct__desc" x-text="depositLabel"></span>
-                        <span class="tacct__amt" x-text="'+' + fmt(principal)"></span>
+                      <h3 class="tacct__side"><b class="tacct__side-title" x-text="config.liabilityTitle"></b>
+                        <span x-text="config.liabilitySub"></span></h3>
+                      <div class="tacct__entries" role="list">
+                        <div class="tacct__entry tacct__entry--dep" role="listitem" x-show="view.showEntries"
+                             :class="{ 'tacct__entry--deleted': view.principalDeleted }"
+                             :aria-label="entryAria(config.depositEntryLabel)">
+                          <span class="tacct__desc" x-text="config.depositEntryLabel"></span>
+                          <span class="tacct__amt" x-text="fmtSigned(view.principal)"></span>
+                        </div>
                       </div>
-                      <p class="tacct__moved" x-show="step === 'spent'" x-transition.opacity>→ the deposit moved to the seller’s bank</p>
+                      <div class="tacct__net">
+                        <span x-text="config.netLabel"></span>
+                        <strong class="tacct__net-val" data-net="liabilities" x-text="fmtSigned(view.liabilityDelta)"></strong>
+                      </div>
                     </div>
                   </div>
-                  <div class="tacct__profit" x-show="mode === 'repay' && step === 'repaid'" x-transition.duration.600ms>
-                    <span class="tacct__desc">BANK KEEPS — interest (<span x-text="years"></span> yrs)</span>
-                    <span class="tacct__amt" x-text="'+' + fmt(interest)"></span>
+
+                  <div class="tacct__loc" x-show="view.phase === 'approved' || view.phase === 'spent'">
+                    <p class="tacct__loc-title" x-text="config.locationTitle"></p>
+                    <div class="tacct__loc-pills">
+                      <div class="tacct__loc-pill">
+                        <span x-text="config.borrowerLabel"></span>
+                        <strong data-loc-borrower x-text="fmt(view.borrowerDeposit)"></strong>
+                      </div>
+                      <div class="tacct__loc-arrow" aria-hidden="true">→</div>
+                      <div class="tacct__loc-pill">
+                        <span x-text="config.sellerLabel"></span>
+                        <strong data-loc-seller x-text="fmt(view.sellerDeposit)"></strong>
+                      </div>
+                    </div>
+                    <p class="tacct__settle" x-show="view.phase === 'spent'" x-text="config.settlementNote"></p>
                   </div>
+
+                  <div class="tacct__meter money-meter" :class="{ 'money-meter--deleted': view.principalDeleted }">
+                    <span class="money-meter__label" x-text="config.moneyStockLabel"></span>
+                    <strong class="money-meter__val" x-text="fmtSigned(view.depositMoneyCreated)"></strong>
+                    <span class="money-meter__tag" x-show="view.principalDeleted" x-text="config.moneyDeletedTag"></span>
+                  </div>
+
+                  <div class="tacct__profit" x-show="view.interestIncome > 0">
+                    <div class="tacct__profit-row">
+                      <span class="tacct__desc" x-text="config.interestTag"></span>
+                      <strong class="tacct__interest-amt" data-interest-amt x-text="fmtSigned(view.interestIncome)"></strong>
+                    </div>
+                    <p class="tacct__interest-note" x-text="config.interestNote"></p>
+                  </div>
+
+                  <div class="tacct__controls">
+                    <button type="button" class="tacct__btn" data-tacct-back @click="act('back')"
+                            :disabled="view.phase === 'idle'" :aria-label="config.backLabel" x-text="config.backLabel"></button>
+                    <button type="button" class="tacct__btn tacct__btn--primary" data-tacct-primary
+                            @click="primary()" x-text="actionLabel"></button>
+                    <button type="button" class="tacct__btn" data-tacct-spend-first
+                            x-show="mode === 'repay' && view.phase === 'approved'" @click="act('spend')"
+                            x-text="config.spendFirstLabel"></button>
+                    <button type="button" class="tacct__btn" data-tacct-auto x-show="mode === 'create'"
+                            @click="toggleAuto()" :disabled="view.phase !== 'idle' && view.phase !== 'approved'"
+                            :aria-pressed="autoplay !== null" x-text="autoplay ? config.pauseLabel : config.autoLabel"></button>
+                    <button type="button" class="tacct__btn" data-tacct-reset @click="act('reset')"
+                            :aria-label="config.resetLabel" x-text="config.resetLabel"></button>
+                  </div>
+                  <p class="tacct__caption" aria-live="polite" x-text="caption"></p>
+                  <p class="tacct__footnote" x-text="config.footnote"></p>
                 </div>
-                <div class="tacct__controls">
-                  <button type="button" class="tacct__btn" @click="stepAndMark(-1)" :disabled="isFirst" aria-label="Previous step">◀</button>
-                  <button type="button" class="tacct__btn tacct__btn--primary" @click="action.act()" x-text="action.label"></button>
-                  <button type="button" class="tacct__btn" @click="stepAndMark(1)" :disabled="isLast" aria-label="Next step">▶</button>
-                  <button type="button" class="tacct__btn" @click="play()" x-text="autoplay ? '❚❚ pause' : '▶▶ auto'"></button>
-                </div>
-                <p class="tacct__caption" aria-live="polite" x-text="caption"></p>
               </div>
             </template>
 
             <!-- Ch.4: 4-panel mini-comic -->
             <template x-if="block.type === 'comic'">
-              <div class="comic" x-data="{ panels: block.config.panels || [], shown: false }"
-                   x-intersect.once.threshold.40="shown = true">
-                <template x-for="(panel, i) in panels" :key="i">
-                  <div class="comic__panel" :class="{ 'comic__panel--shown': shown }" :style="`transition-delay: ${i * 250}ms`">
-                    <span class="comic__num" x-text="'0' + (i + 1)"></span>
-                    <p x-text="panel"></p>
-                  </div>
-                </template>
+              <div class="comic" x-data="comic(block.config)" @banking:reset.window="active = 0">
+                <div class="comic__head">
+                  <p class="comic__title" x-text="config.title"></p>
+                  <span class="comic__step" data-comic-step x-text="stepLabel"></span>
+                </div>
+                <div class="comic__progress" aria-hidden="true">
+                  <span :style="'width: ' + progressPct + '%'"></span>
+                </div>
+                <div class="comic__stage" :class="{ 'comic__stage--final': isLast }">
+                  <span class="comic__num" x-text="('0' + (active + 1)).slice(-2)"></span>
+                  <p class="comic__panel-text" x-text="currentPanel"></p>
+                </div>
+                <div class="comic__tabs" role="group" :aria-label="config.title">
+                  <template x-for="(label, i) in panelLabels" :key="i">
+                    <button type="button" class="comic__tab" :class="{ 'comic__tab--active': active === i }"
+                            :aria-pressed="active === i" @click="select(i)" x-text="label"></button>
+                  </template>
+                </div>
+                <div class="comic__controls">
+                  <button type="button" class="tacct__btn comic__prev" @click="prev()" :disabled="isFirst"
+                          x-text="config.prevLabel"></button>
+                  <button type="button" class="tacct__btn comic__next" @click="next()" :disabled="isLast"
+                          x-text="config.nextLabel"></button>
+                </div>
               </div>
             </template>
 

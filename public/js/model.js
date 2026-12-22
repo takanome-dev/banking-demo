@@ -169,6 +169,14 @@
     };
   }
 
+  function formatSignedCurrency(value) {
+    const n = typeof value === 'number' && Number.isFinite(value) ? Math.round(value) : 0;
+    const abs = Math.abs(n).toLocaleString('en-US');
+    if (n > 0) return `+$${abs}`;
+    if (n < 0) return `-$${abs}`;
+    return '$0';
+  }
+
   function formatTemplate(template, values) {
     if (typeof template !== 'string') return '';
     const data = isRecord(values) ? values : {};
@@ -257,6 +265,7 @@
     resetPrediction,
     hypothesisFeedback,
     allocationView,
+    formatSignedCurrency,
     formatTemplate,
     isWideBlock,
     sanitizeProgress,

@@ -222,17 +222,71 @@
       "lede": "Banks don't lend reserves. They don't lend other people's savings. They type the loan into existence.",
       "blocks": [
         {
-          "type": "paragraph",
-          "text": "A bank's balance sheet has two columns. When it approves your loan, both columns grow at the same time: your loan contract is a new asset for the bank, and the deposit it types into your account is a new liability."
-        },
-        {
           "type": "taccount",
           "config": {
             "mode": "create",
             "principal": 10000,
             "interest": 2000,
-            "years": 5
+            "years": 5,
+            "resetLabel": "Reset loan",
+            "backLabel": "Back",
+            "locationTitle": "WHERE THIS DEPOSIT SITS",
+            "borrowerLabel": "Borrower's account",
+            "sellerLabel": "Seller's account",
+            "settlementNote": "The deposit left First Demo Bank to pay the seller's bank. Banks settle that transfer between banks, while First Demo Bank still carries the $10,000 loan asset.",
+            "moneyStockLabel": "MONEY CREATED // NEW DEPOSIT MONEY IN PUBLIC ACCOUNTS",
+            "moneyDeletedTag": "Principal cancelled",
+            "bankLabel": "BANKING SYSTEM // CHANGE FROM THIS LOAN",
+            "assetTitle": "LOANS ON BANK BOOKS",
+            "assetSub": "assets for lenders",
+            "liabilityTitle": "DEPOSIT MONEY IN PUBLIC ACCOUNTS",
+            "liabilitySub": "liabilities of banks",
+            "loanEntryLabel": "Loan contracts from this loan",
+            "depositEntryLabel": "Deposit money from this loan",
+            "netLabel": "Net change from this loan",
+            "interestTag": "BANK INTEREST EARNED",
+            "matchedTag": "Prediction matched",
+            "differedTag": "Prediction differed",
+            "hypothesisStatus": "Choose a prediction to test it against the ledger outcome. Ledger buttons always work, even before you choose.",
+            "changeHypothesisLabel": "Change prediction",
+            "footnote": "Bank of England (2014), Money creation in the modern economy: bank lending creates deposit money, but banks still face capital requirements, settlement and liquidity needs, funding costs, credit risk, and borrower demand. Creation alone does not guarantee profit; capital rules and the profitability of lending constrain how much banks create.",
+            "approveLabel": "Approve $10,000 loan",
+            "spendLabel": "Spend $10,000 at a seller",
+            "carryLabel": "Carry this loan to Chapter 4",
+            "autoLabel": "Auto create",
+            "pauseLabel": "Pause",
+            "hypothesis": {
+              "prompt": "Before you operate the ledger: when First Demo Bank approves a $10,000 loan and you spend it, what happens to public deposit money?",
+              "options": [
+                {
+                  "label": "Public deposit money only moves from a saver, so the total stays the same",
+                  "matches": false,
+                  "feedback": "Watch both net changes. Lending did not transfer an existing deposit; it wrote a new loan asset and a new deposit liability together, and spending left that total at +$10,000."
+                },
+                {
+                  "label": "Total public deposit money rises by $10,000 and stays in accounts after spending",
+                  "matches": true,
+                  "feedback": "Both net changes and the money meter stayed at +$10,000 after spending. The deposit changed hands, but the loan still anchors that new money."
+                },
+                {
+                  "label": "Deposit money rises at approval, then disappears once the seller is paid",
+                  "matches": false,
+                  "feedback": "Check the money meter after Spend: it still reads +$10,000. The deposit moved to the seller rather than vanishing, and First Demo Bank still holds the loan."
+                }
+              ]
+            },
+            "captions": {
+              "idle": "Shared loan is idle. Both net changes and new public deposit money start at $0. You can pick a hypothesis and approve the loan whenever ready.",
+              "approved": "The loan was approved. Loans on bank books and deposit money in public accounts both increased by $10,000 at the same time. Nothing was taken from an existing depositor.",
+              "spent": "You spent the deposit. The deposit moved from the borrower to the seller's account and settled between banks: it moved not destroyed. Public deposit money stays +$10,000.",
+              "principalRepaid": "The principal has been repaid and both sides are back to net $0.",
+              "repaid": "The loan is fully repaid and the separate interest income has been recorded."
+            }
           }
+        },
+        {
+          "type": "paragraph",
+          "text": "Each column above tracks the whole banking system, not a single branch. Approving a loan writes a matching pair of changes; spending moves where the deposit sits without changing either total."
         },
         {
           "type": "stat",
@@ -255,24 +309,86 @@
       "lede": "The same keyboard that made the money deletes it.",
       "blocks": [
         {
-          "type": "paragraph",
-          "text": "Every repayment of principal shrinks the bank's balance sheet — the deposit-money vanishes just as it appeared. What the bank keeps is the interest: about $2,000 on a $10,000 loan over five years."
-        },
-        {
           "type": "taccount",
           "config": {
             "mode": "repay",
             "principal": 10000,
             "interest": 2000,
-            "years": 5
+            "years": 5,
+            "resetLabel": "Reset loan",
+            "backLabel": "Back",
+            "locationTitle": "WHERE THIS DEPOSIT SITS",
+            "borrowerLabel": "Borrower's account",
+            "sellerLabel": "Seller's account",
+            "settlementNote": "The deposit left First Demo Bank to pay the seller's bank. Banks settle that transfer between banks, while First Demo Bank still carries the $10,000 loan asset.",
+            "moneyStockLabel": "MONEY CREATED // NEW DEPOSIT MONEY IN PUBLIC ACCOUNTS",
+            "moneyDeletedTag": "Principal cancelled",
+            "bankLabel": "BANKING SYSTEM // CHANGE FROM THIS LOAN",
+            "assetTitle": "LOANS ON BANK BOOKS",
+            "assetSub": "assets for lenders",
+            "liabilityTitle": "DEPOSIT MONEY IN PUBLIC ACCOUNTS",
+            "liabilitySub": "liabilities of banks",
+            "loanEntryLabel": "Loan contracts from this loan",
+            "depositEntryLabel": "Deposit money from this loan",
+            "netLabel": "Net change from this loan",
+            "interestTag": "BANK INTEREST EARNED",
+            "matchedTag": "Prediction matched",
+            "differedTag": "Prediction differed",
+            "hypothesisStatus": "Choose a prediction to test it against the ledger outcome. Ledger buttons always work, even before you choose.",
+            "changeHypothesisLabel": "Change prediction",
+            "footnote": "Bank of England (2014), Money creation in the modern economy: bank lending creates deposit money, but banks still face capital requirements, settlement and liquidity needs, funding costs, credit risk, and borrower demand. Creation alone does not guarantee profit; capital rules and the profitability of lending constrain how much banks create.",
+            "setupNote": "Chapter 4 uses the exact same shared loan as Chapter 3. The shared loan is currently idle, so nothing is on the books yet. Approve one in place or review creation first.",
+            "setupApproveLabel": "Approve $10,000 loan here",
+            "reviewCreateLabel": "Review creation in Chapter 3",
+            "spendFirstLabel": "Spend deposit at a seller first",
+            "repayPrincipalLabel": "Repay $10,000 principal",
+            "payInterestLabel": "Pay $2,000 interest",
+            "replayLabel": "Replay repayment from approval",
+            "interestNote": "Interest is bank income earned on top of principal. Unlike the $10,000 principal repayment, this $2,000 payment does not recreate or cancel the loan principal; it compensates the lender over time.",
+            "hypothesis": {
+              "prompt": "Now predict what happens to the $10,000 of public deposit money created by this loan when its principal is repaid.",
+              "options": [
+                {
+                  "label": "Repaying principal destroys $10,000 of deposit money while interest stays as income",
+                  "matches": true,
+                  "feedback": "Principal cancellation deleted both $10,000 entries, returning net changes and deposit money to $0. Interest appeared only as its own separate income box."
+                },
+                {
+                  "label": "Repaying principal leaves deposit money unchanged and just moves numbers between accounts",
+                  "matches": false,
+                  "feedback": "Compare the money meter before and after Repay principal: it dropped from +$10,000 to $0 and both net changes became $0. Principal repayment deletes deposit money."
+                },
+                {
+                  "label": "The full $12,000 including interest vanishes from public deposits",
+                  "matches": false,
+                  "feedback": "Check the interest box and money meter. Only the $10,000 principal is cancelled; the separate $2,000 interest is bank income rather than principal deletion."
+                }
+              ]
+            },
+            "captions": {
+              "idle": "Shared loan is idle. Approve a $10,000 loan in place or review creation in Chapter 3. No repayment can happen until a loan exists.",
+              "approved": "Loan is active. $10,000 sits in the borrower account and both net changes are +$10,000. You can repay principal now or spend the deposit first.",
+              "spent": "Borrower spent the loan: borrower account is $0 and seller account holds $10,000. Public deposit money is still +$10,000 and the loan is still on the books.",
+              "principalRepaid": "Principal repaid. Both $10,000 entries are deleted and net change is $0 on both sides, so $10,000 of deposit money disappeared. Interest has not been paid yet.",
+              "repaid": "Interest paid separately: principal is gone ($0 deposit money left from this loan) and the bank earned +$2,000 of interest income."
+            }
           }
         },
         {
           "type": "comic",
           "config": {
+            "title": "THE IMAGINARY-CAR TEST",
+            "prevLabel": "Previous panel",
+            "nextLabel": "Next panel",
+            "panelLabels": [
+              "Panel 1",
+              "Panel 2",
+              "Panel 3",
+              "Panel 4"
+            ],
             "panels": [
               "You sign a paper for an imaginary car.",
-              "The car 'exists' — you drive it for 5 years.",
+              "The car 'exists' on paper. You drive it for 5 years.",
               "You pay very real rent on it every month.",
               "You return it. The car vanishes. The rent was real."
             ]

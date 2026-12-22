@@ -327,7 +327,7 @@ git push origin main
 - Store adds `loanView(config)` returning `BankingModel.loanView(this.loan, config)`. `loanAction` from M1 already completes `the-machine` at `spent` and `the-delete-key` at `repaid` and persists.
 - Add `Alpine.data('comic', ...)` with `active`, `next()`, `prev()`, `select(i)` and config labels `prevLabel`, `nextLabel`.
 
-- [ ] **Step 1: Add failing loan format/store tests and run RED.**
+- [x] **Step 1: Add failing loan format/store tests and run RED.**
   - Add a Node test for new `formatSignedCurrency(n)` asserting `formatSignedCurrency(10000) === '+$10,000'`, `formatSignedCurrency(0) === '$0'`, and `formatSignedCurrency(-1200) === '-$1,200'`. Run it before implementing `formatSignedCurrency` in `model.js` and verify RED (`TypeError: formatSignedCurrency is not a function`). Then implement it minimally and verify GREEN.
   - Run a CDP RED check before adding the store method asserting `typeof Alpine.store('app').loanView === 'function'` and observe false. Add `loanView(config)` to the store and observe true after reload.
   - Write Go schema test `TestSharedLoanConfigs`:
@@ -339,7 +339,7 @@ git push origin main
 
 Run `go test ./... -run TestSharedLoanConfigs -v` and `node --test tests/model.test.js` for any new helper test. Expected: FAIL on missing config fields / helper behavior.
 
-- [ ] **Step 2: Replace isolated `tAccount` markup and logic with shared model view.**
+- [x] **Step 2: Replace isolated `tAccount` markup and logic with shared model view.**
 
 Markup sections in `taccount` block:
 1. Hypothesis box (`x-data` stays same component):
@@ -378,7 +378,7 @@ Update JSON `taccount` configs and paragraph order. In Ch.3 put short paragraph 
 
 Implement `tAccount` controller in `app.js` using store `loan` and `loanAction`, local `hypothesis`, `autoplay` timer and `destroy()`, `goTo(id, selector)` helper in component that calls `$store.app.goToChapter(id, false)` and focuses a matching visible button immediately with `{ preventScroll: true }`. Remove old local `steps`/`step`/`play` state machine and temporary local mission hooks. `loanView` and `loanAction` in store mark missions at `spent` and `repaid`.
 
-- [ ] **Step 3: Make the Ch.4 analogy user-driven.**
+- [x] **Step 3: Make the Ch.4 analogy user-driven.**
 
 Replace `comic` markup with `x-data="comic(block.config)"` featuring:
 - Step progress `0{active+1} / 0{panels.length}` and visual progress bar width.

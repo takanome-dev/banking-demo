@@ -171,6 +171,10 @@ document.addEventListener('alpine:init', () => {
       return `${chapter.kicker} - ${suffix || ''}`;
     },
 
+    loanView(config) {
+      return BankingModel.loanView(this.loan, config || {});
+    },
+
     loanAction(action) {
       this.loan = BankingModel.transitionLoan(this.loan, action);
       if (this.loan.phase === 'spent') this.completeMission('the-machine');
@@ -453,81 +457,138 @@ document.addEventListener('alpine:init', () => {
   }));
 
   /* ----------------------------------------------------------
-     tAccount — Ch.3–4 centerpiece. A two-column ledger.
-     create mode: idle → approved → spent  (both sides grow at once)
-     repay  mode: approved → repaid        (both sides are deleted)
-     The user drives: action button, ◀ ▶ steppers, ▶▶ autoplay.
+     tAccount - view/controller over the one shared $store.app.loan.
+     Local state is only the learner's hypothesis and auto timer.
      ---------------------------------------------------------- */
   Alpine.data('tAccount', (config = {}) => ({
-    principal: config.principal ?? 10000,
-    interest: config.interest ?? 2000,
-    years: config.years ?? 5,
+    config,
     mode: config.mode || 'create',
-    step: config.mode === 'repay' ? 'approved' : 'idle',
+    hypothesis: null,
     autoplay: null,
 
-    fmt(n) { return '$' + n.toLocaleString('en-US'); },
-
-    get steps() {
-      return this.mode === 'repay' ? ['approved', 'repaid'] : ['idle', 'approved', 'spent'];
+    get view() { return this.$store.app.loanView(this.config); },
+    get hypothesisOptions() { return this.config.hypothesis?.options || []; },
+    get tested() {
+      return this.mode === 'repay' ? this.view.principalDeleted : this.view.phase !== 'idle';
     },
-    get isFirst() { return this.step === this.steps[0]; },
-    get isLast()  { return this.step === this.steps[this.steps.length - 1]; },
-
-    get depositLabel() {
-      return this.step === 'spent' ? 'Deposit — moved out' : 'Your deposit';
+    get hyp() {
+      return BankingModel.hypothesisFeedback(this.hypothesisOptions, this.hypothesis, this.tested);
     },
-
-    // The big contextual button for the current step.
-    get action() {
-      const go = () => this.stepAndMark(1);
-      const replay = () => this.reset();
-      if (this.mode === 'repay') {
-        return this.step === 'repaid'
-          ? { label: 'Replay', act: replay }
-          : { label: 'Repay the loan', act: go };
-      }
-      return {
-        idle:     { label: `Approve ${this.fmt(this.principal)} loan`, act: go },
-        approved: { label: 'Spend it', act: go },
-        spent:    { label: 'Replay', act: replay },
-      }[this.step];
-    },
-
     get caption() {
+      return this.config.captions?.[this.view.phase] || '';
+    },
+    get actionLabel() {
+      const c = this.config;
+      const p = this.view.phase;
       if (this.mode === 'repay') {
-        return this.step === 'repaid'
-          ? `Principal repaid: both entries are deleted — the money is gone. The bank keeps the ${this.fmt(this.interest)} interest.`
-          : 'Same ledger, five years later. The loan is still on the books.';
+        return {
+          idle: c.setupApproveLabel,
+          approved: c.repayPrincipalLabel,
+          spent: c.repayPrincipalLabel,
+          principalRepaid: c.payInterestLabel,
+          repaid: c.replayLabel,
+        }[p] || c.resetLabel;
       }
       return {
-        idle: 'A blank ledger. Both columns start empty.',
-        approved: 'Both sides grow at the same time — new money appears. Nothing moved from anywhere.',
-        spent: 'You spend the deposit: it moves to the seller’s bank. Your loan stays on the books.',
-      }[this.step];
+        idle: c.approveLabel,
+        approved: c.spendLabel,
+        spent: c.carryLabel,
+      }[p] || c.resetLabel;
     },
 
-    next() { if (!this.isLast) this.step = this.steps[this.steps.indexOf(this.step) + 1]; },
-    stepAndMark(direction) {
-      if (direction > 0) this.next();
-      else this.prev();
-      if (this.mode === 'create' && this.step === 'spent') this.$store.app.completeMission('the-machine');
-      if (this.mode === 'repay' && this.step === 'repaid') this.$store.app.completeMission('the-delete-key');
+    fmt(n) {
+      const v = typeof n === 'number' && Number.isFinite(n) ? n : 0;
+      return '$' + v.toLocaleString('en-US');
     },
-    prev() { if (!this.isFirst) this.step = this.steps[this.steps.indexOf(this.step) - 1]; },
-    reset() { this.pause(); this.step = this.steps[0]; },
+    fmtSigned(n) { return BankingModel.formatSignedCurrency(n); },
+    entryAria(label) {
+      return [label, this.fmtSigned(this.view.principal), this.view.principalDeleted ? this.config.moneyDeletedTag : '']
+        .filter(Boolean).join(', ');
+    },
+    pickHypothesis(i) { this.hypothesis = i; },
 
-    play() {
+    act(action) {
+      this.pause();
+      this.$store.app.loanAction(action);
+    },
+
+    primary() {
+      const p = this.view.phase;
+      if (this.mode === 'create') {
+        if (p === 'idle') this.act('approve');
+        else if (p === 'approved') this.act('spend');
+        else if (p === 'spent') this.goTo('the-delete-key', '.tacct');
+        return;
+      }
+      if (p === 'idle') this.act('approve');
+      else if (p === 'approved' || p === 'spent') this.act('repay-principal');
+      else if (p === 'principalRepaid') this.act('pay-interest');
+      else if (p === 'repaid') { this.act('reset'); this.act('approve'); }
+    },
+
+    goTo(id, selector = '.tacct') {
+      this.pause();
+      this.$store.app.goToChapter(id, false);
+      const section = document.getElementById(id);
+      if (!section) return;
+      const scope = section.querySelector(selector) || section;
+      const target = scope.querySelector('[data-tacct-primary]:not(:disabled)') || scope.querySelector('button:not(:disabled)');
+      target?.focus({ preventScroll: true });
+    },
+
+    toggleAuto() {
       if (this.autoplay) { this.pause(); return; }
-      if (this.isLast) this.reset();
-      this.stepAndMark(1);
-      this.autoplay = setInterval(() => {
-        if (this.isLast) { this.pause(); return; }
-        this.stepAndMark(1);
-      }, 2400);
+      if (this.mode !== 'create' || (this.view.phase !== 'idle' && this.view.phase !== 'approved')) return;
+      const advance = () => {
+        if (this.view.phase === 'idle') this.$store.app.loanAction('approve');
+        else if (this.view.phase === 'approved') this.$store.app.loanAction('spend');
+        if (this.view.phase !== 'idle' && this.view.phase !== 'approved') this.pause();
+      };
+      if (this.$store.app.reducedMotion()) {
+        advance();
+        advance();
+        return;
+      }
+      advance();
+      if (this.view.phase === 'idle' || this.view.phase === 'approved') {
+        this.autoplay = setInterval(advance, 2400);
+      }
     },
-    pause() { clearInterval(this.autoplay); this.autoplay = null; },
+
+    pause() {
+      if (this.autoplay) clearInterval(this.autoplay);
+      this.autoplay = null;
+    },
+    onGlobalReset() {
+      this.pause();
+      this.hypothesis = null;
+    },
     destroy() { this.pause(); },
+  }));
+
+  Alpine.data('comic', (config = {}) => ({
+    config,
+    active: 0,
+    get panels() { return this.config.panels || []; },
+    get panelLabels() {
+      return this.config.panelLabels || this.panels.map((_, i) => String(i + 1));
+    },
+    get currentPanel() { return this.panels[this.active] || ''; },
+    get isFirst() { return this.active <= 0; },
+    get isLast() { return this.active >= this.panels.length - 1; },
+    get stepLabel() {
+      const cur = String(this.active + 1).padStart(2, '0');
+      const total = String(this.panels.length).padStart(2, '0');
+      return `${cur} / ${total}`;
+    },
+    get progressPct() {
+      return this.panels.length ? ((this.active + 1) / this.panels.length) * 100 : 0;
+    },
+    select(i) {
+      if (Number.isInteger(i) && i >= 0 && i < this.panels.length) this.active = i;
+    },
+    next() { if (!this.isLast) this.active += 1; },
+    prev() { if (!this.isFirst) this.active -= 1; },
   }));
 
   /* ----------------------------------------------------------
