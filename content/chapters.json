@@ -787,7 +787,7 @@
             "items": [
               {
                 "label": "Where Does Money Come From? (NEF book)",
-                "url": "https://neweconomics.org/2011/10/where-does-money-come-from"
+                "url": "https://neweconomics.org/2012/12/where-does-money-come-from/"
               },
               {
                 "label": "BoE: Money creation in the modern economy (2014)",
@@ -1209,9 +1209,21 @@
       ],
       "sourcesHeading": "Sources and margin notes",
       "sources": [
-        "Bank of England, Money creation in the modern economy (2014): deposit creation, settlement, principal deletion, and interest.",
-        "Where Does Money Come From? (NEF, 2011) and the survey figure cited in the source video for the roughly 97% deposit share.",
-        "Based on \"If you Don't Understand CREDIT, You Don't Understand Money\" - LITTLE BIT BETTER."
+        {
+          "label": "Money creation in the modern economy (Bank of England, 2014)",
+          "url": "https://www.bankofengland.co.uk/quarterly-bulletin/2014/q1/money-creation-in-the-modern-economy",
+          "note": "Deposit creation, settlement, principal deletion, and interest."
+        },
+        {
+          "label": "Where Does Money Come From? (New Economics Foundation)",
+          "url": "https://neweconomics.org/2012/12/where-does-money-come-from/",
+          "note": "NEF report page, with the survey figure cited in the source video for the roughly 97% deposit share."
+        },
+        {
+          "label": "Source video: LITTLE BIT BETTER",
+          "url": "https://www.youtube.com/watch?v=yon5fqz6-v8",
+          "note": "Originally titled \"If you Don't Understand CREDIT, You Don't Understand Money\" (later retitled on YouTube)."
+        }
       ],
       "colophonText": "Experimental storytelling edition. Built with Go (stdlib), Alpine.js, hand-drawn SVG, and live Web Audio synthesis. No audio files, webfonts, images, or tracking."
     }

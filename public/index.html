@@ -1068,8 +1068,11 @@
           <div class="ep-sources">
             <h3 class="ep-sources__heading" x-text="ep.sourcesHeading"></h3>
             <ul>
-              <template x-for="s in ep.sources" :key="s">
-                <li x-text="s"></li>
+              <template x-for="s in ep.sources" :key="s.url">
+                <li>
+                  <a class="ep-source-link" :href="s.url" target="_blank" rel="noopener noreferrer" x-text="s.label"></a>
+                  <span class="ep-source-note" x-text="' - ' + s.note"></span>
+                </li>
               </template>
             </ul>
             <p class="ep-colophon" x-text="ep.colophonText"></p>

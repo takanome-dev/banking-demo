@@ -150,6 +150,9 @@ button:disabled { cursor: not-allowed; }
 }
 .story-bar__plate {
   font-family: var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 0.68rem;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -176,6 +179,8 @@ button:disabled { cursor: not-allowed; }
   align-items: center;
   gap: 0.6rem;
   min-height: 44px;
+  white-space: nowrap;
+  flex-shrink: 0;
   padding: 0.55rem 1rem;
   border-radius: 999px;
   border: 1px solid var(--rule-strong);
@@ -795,7 +800,33 @@ button:disabled { cursor: not-allowed; }
 }
 .ep-sources__heading { margin: 0 0 0.8rem; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--brass-ink); }
 .ep-sources ul { margin: 0 0 1.2rem; padding-left: 1.2rem; }
-.ep-sources li { font-family: var(--serif); font-size: 0.96rem; line-height: 1.6; color: var(--ink-soft); margin-bottom: 0.4rem; }
+.ep-sources li { font-family: var(--serif); font-size: 0.96rem; line-height: 1.6; color: var(--ink-soft); margin-bottom: 0.65rem; }
+.ep-source-link {
+  color: var(--teal-deep);
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  text-decoration-color: rgba(33, 102, 93, 0.55);
+  transition: color 200ms ease, text-decoration-color 200ms ease;
+}
+.ep-source-link:hover {
+  color: var(--oxblood);
+  text-decoration-color: currentColor;
+}
+.ep-source-link:focus-visible {
+  outline: 2px solid var(--teal-deep);
+  outline-offset: 3px;
+  border-radius: 3px;
+}
+.ep-source-link::after {
+  content: "\2197";
+  display: inline-block;
+  font-size: 0.78em;
+  margin-left: 0.25em;
+  font-weight: 400;
+}
+.ep-source-note { color: var(--ink-soft); }
 .ep-colophon { margin: 0; font-family: var(--mono); font-size: 0.72rem; line-height: 1.6; color: var(--ink-muted); }
 
 /* Desktop sticky workbench sizing: keep frame and controls inside viewport and pinned through note 3 */

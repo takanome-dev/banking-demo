@@ -136,6 +136,24 @@ func TestStorySchema(t *testing.T) {
 	if !ok || len(sources) < 2 {
 		t.Fatalf("epilogue.sources needs >=2 items")
 	}
+	seenURLs := map[string]bool{}
+	for i, raw := range sources {
+		item, ok := raw.(map[string]any)
+		if !ok {
+			t.Fatalf("epilogue.sources[%d] must be an object with label, note, url", i)
+		}
+		if strings.TrimSpace(stringField(item, "label")) == "" || strings.TrimSpace(stringField(item, "note")) == "" {
+			t.Errorf("epilogue.sources[%d] missing label or note", i)
+		}
+		u := stringField(item, "url")
+		if !strings.HasPrefix(u, "https://") {
+			t.Errorf("epilogue.sources[%d] url must use https: %q", i, u)
+		}
+		if seenURLs[u] {
+			t.Errorf("duplicate epilogue source url: %q", u)
+		}
+		seenURLs[u] = true
+	}
 }
 
 func TestStoryLandingAssetsAndSVGGuards(t *testing.T) {
@@ -166,6 +184,21 @@ func TestStoryLandingAssetsAndSVGGuards(t *testing.T) {
 	for i, s := range matches {
 		if strings.Contains(strings.ToLower(s), "<template") {
 			t.Errorf("literal <template inside <svg #%d (breaks SVG namespace)", i)
+		}
+	}
+
+	epStart := strings.Index(html, `class="ep-sources"`)
+	if epStart < 0 {
+		t.Fatal("index.html missing .ep-sources block")
+	}
+	epEnd := strings.Index(html[epStart:], "</div>")
+	if epEnd < 0 {
+		t.Fatal("unclosed .ep-sources block")
+	}
+	epBlock := html[epStart : epStart+epEnd]
+	for _, want := range []string{`<a class="ep-source-link"`, `:href="s.url"`, `target="_blank"`, `rel="noopener noreferrer"`, `x-text="s.label"`} {
+		if !strings.Contains(epBlock, want) {
+			t.Errorf("epilogue sources link markup missing %s", want)
 		}
 	}
 }
