@@ -1,693 +1,1087 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
   <link rel="icon" href="data:,">
-  <title>How Banking Really Works — An Interactive Walkthrough</title>
-  <meta name="description" content="A 10-minute interactive scroll through how money is actually created: banks create deposits when they lend, destroy them on repayment, and steer the economy by where credit flows.">
-  <link rel="stylesheet" href="/static/css/app.css">
+  <title>The Invisible Mint</title>
+  <link rel="stylesheet" href="/static/css/story.css">
 </head>
-<body x-data x-cloak>
+<body x-data="storyPage" x-init="init()" x-cloak>
+  <div class="paper-grain" aria-hidden="true"></div>
 
-  <!-- Top scroll-progress bar -->
-  <div class="progress-bar" role="progressbar" aria-label="Reading progress"
-       :aria-valuenow="Math.round($store.app.progress * 100)" aria-valuemin="0" aria-valuemax="100">
-    <div class="progress-bar__fill" :style="`width: ${$store.app.progress * 100}%`"></div>
+  <div class="loading-veil" x-show="!ready" aria-hidden="true">
+    <div class="loading-veil__seal"></div>
   </div>
 
-  <!-- Progress rail: chapter dots + labels -->
-  <nav class="rail" aria-label="Chapters" x-data="progressRail">
-    <p class="rail__summary" aria-hidden="true">
-      <span x-text="$store.app.masteredCount"></span>/<span x-text="$store.app.chapters.length || 8"></span>
-    </p>
-    <ol class="rail__list">
-      <template x-for="(chapter, i) in $store.app.chapters" :key="chapter.id">
-        <li class="rail__item"
-            :class="{ 'rail__item--active': $store.app.active === chapter.id, 'rail__item--done': $store.app.completed[chapter.id] }">
-          <a class="rail__link" :href="`#${chapter.id}`" :aria-label="$store.app.railAria(chapter)" @click.prevent="go(chapter.id)">
-            <span class="rail__dot" aria-hidden="true">
-              <span class="rail__check" x-show="$store.app.completed[chapter.id]">✓</span>
-            </span>
-            <span class="rail__label" x-text="chapter.kicker"></span>
+  <template x-if="ready">
+    <div class="story-shell" :class="{ 'reduced-motion': reducedMotion }">
+      <a class="skip-link" :href="'#' + pCash().id" x-text="ui.scrollHintLabel"></a>
+
+      <header class="story-bar">
+        <a class="story-brand" href="#prologue" @click.prevent="jumpTo('prologue')">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span x-text="ui.bookTitle"></span>
+        </a>
+        <div class="story-bar__center">
+          <span class="story-bar__plate" data-story-current-plate x-text="activePlateLabel"></span>
+          <div class="story-progress" role="progressbar" :aria-label="ui.progressAriaLabel"
+               aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(readProgress * 100)">
+            <span class="story-progress__fill" :style="{ transform: 'scaleX(' + readProgress + ')' }"></span>
+          </div>
+        </div>
+        <button type="button" class="sound-toggle" data-story-sound
+                :aria-pressed="soundOn ? 'true' : 'false'"
+                :aria-label="soundOn ? ui.soundActionPlaying : ui.soundActionIdle"
+                @click="toggleSound()">
+          <span class="eq" :class="{ 'eq--on': soundOn }" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span x-text="soundLabel"></span>
+        </button>
+      </header>
+
+      <nav class="plate-rail" :aria-label="ui.eyebrow">
+        <template x-for="p in plates" :key="p.id">
+          <a class="plate-rail__link" :href="'#' + p.id" :class="{ 'is-current': activePlateId === p.id }"
+             :aria-label="p.label" @click.prevent="jumpTo(p.id)">
+            <span x-text="p.numeral"></span>
           </a>
-        </li>
-      </template>
-    </ol>
-  </nav>
+        </template>
+      </nav>
 
-  <aside class="mission-hud" :aria-label="$store.app.ui.missionsLabel">
-    <span class="mission-hud__chapter" x-text="$store.app.activeShortLabel"></span>
-    <div class="mission-hud__status">
-      <span class="mission-hud__label" x-text="$store.app.ui.missionsLabel"></span>
-      <strong class="mission-hud__count">
-        <span x-text="$store.app.masteredCount"></span>/<span x-text="$store.app.chapters.length || 8"></span>
-      </strong>
-      <button type="button" class="mission-hud__reset" @click="$store.app.resetProgress()"
-              x-text="$store.app.ui.resetLabel"></button>
-    </div>
-  </aside>
+      <main>
+        <!-- Prologue / Hero -->
+        <section id="prologue" class="hero" aria-labelledby="hero-title">
+          <div class="hero__copy">
+            <p class="eyebrow" x-text="ui.eyebrow"></p>
+            <h1 id="hero-title" class="hero__title" data-story-hero-title x-text="ui.heroTitle"></h1>
+            <p class="hero__lede" x-text="ui.heroSubtitle"></p>
+            <div class="hero__actions">
+              <button type="button" class="btn-primary" data-enter-sound @click="enterStory(true)" x-text="ui.enterSoundLabel"></button>
+              <button type="button" class="btn-quiet" data-enter-quiet @click="enterStory(false)" x-text="ui.enterQuietLabel"></button>
+            </div>
+            <p class="hero__sound-hint" x-text="ui.soundHintLabel"></p>
+          </div>
 
-  <main id="top">
-    <!-- Hero -->
-    <header class="hero">
-      <p class="hero__kicker">AN INTERACTIVE WALKTHROUGH</p>
-      <h1 class="hero__title">How Banking<br>Really Works</h1>
-      <p class="hero__lede">
-        Banks don't lend out your savings. They create money with a keyboard,
-        delete it when loans are repaid, and decide where it flows.
-        Ten minutes, and you'll never see your bank statement the same way.
-      </p>
-      <p class="hero__hint" aria-hidden="true">↓ scroll — or press <kbd>j</kbd></p>
-    </header>
+          <div class="hero__art">
+            <figure class="hero-seal">
+              <svg viewBox="0 0 480 480" role="img" :aria-label="ui.bookTitle">
+                <defs>
+                  <radialGradient id="hero-glow" cx="50%" cy="48%" r="52%">
+                    <stop offset="0%" stop-color="#f5e7c3" stop-opacity="0.95"/>
+                    <stop offset="68%" stop-color="#efe2c4" stop-opacity="0.5"/>
+                    <stop offset="100%" stop-color="#f4eee2" stop-opacity="0"/>
+                  </radialGradient>
+                  <radialGradient id="hero-medal" cx="42%" cy="36%" r="65%">
+                    <stop offset="0%" stop-color="#fffdf7"/>
+                    <stop offset="100%" stop-color="#f0e4c8"/>
+                  </radialGradient>
+                </defs>
+                <circle cx="240" cy="240" r="232" fill="url(#hero-glow)"/>
+                <circle cx="240" cy="240" r="218" fill="none" stroke="var(--brass)" stroke-width="1.1" opacity="0.7"/>
+                <circle cx="240" cy="240" r="211" fill="none" stroke="var(--ink)" stroke-width="0.6" opacity="0.35"/>
+                <path :d="heroTicks" stroke="var(--brass)" stroke-width="1.2" fill="none" opacity="0.85"/>
 
-    <!-- Chapters, rendered from /api/chapters -->
-    <template x-if="$store.app.error">
-      <p class="error" role="alert">Couldn't load the walkthrough content. Is the server running?</p>
-    </template>
+                <g :transform="'rotate(' + heroOuterRot.toFixed(2) + ' 240 240)'">
+                  <path :d="heroOuterRosette" fill="none" stroke="var(--teal)" stroke-width="0.95" opacity="0.55"/>
+                  <path :d="heroOuterRosette" transform="rotate(7 240 240)" fill="none" stroke="var(--teal)" stroke-width="0.7" opacity="0.32"/>
+                </g>
+                <g :transform="'rotate(' + heroInnerRot.toFixed(2) + ' 240 240)'">
+                  <path :d="heroMidRosette" fill="none" stroke="var(--brass)" stroke-width="0.95" opacity="0.7"/>
+                  <path :d="heroInnerRosette" fill="none" stroke="var(--oxblood)" stroke-width="0.75" opacity="0.5"/>
+                </g>
 
-    <template x-for="chapter in $store.app.chapters" :key="chapter.id">
-      <section class="chapter" :id="chapter.id">
-        <p class="chapter__kicker" x-text="chapter.kicker"></p>
-        <h2 class="chapter__title" tabindex="-1" x-text="chapter.title"></h2>
-        <p class="chapter__lede" x-text="chapter.lede"></p>
+                <circle cx="240" cy="240" r="74" fill="url(#hero-medal)" stroke="var(--brass)" stroke-width="2"/>
+                <circle cx="240" cy="240" r="65" fill="none" stroke="var(--ink)" stroke-width="0.8" opacity="0.5"/>
+                <g :transform="'rotate(' + (heroInnerRot * 0.6).toFixed(2) + ' 240 240)'">
+                  <circle cx="240" cy="213" r="18" fill="none" stroke="var(--brass)" stroke-width="6"/>
+                  <circle cx="240" cy="213" r="18" fill="none" stroke="var(--ink)" stroke-width="1"/>
+                  <rect x="236.5" y="230" width="7" height="50" rx="2" fill="var(--brass)" stroke="var(--ink)" stroke-width="1"/>
+                  <rect x="243" y="262" width="16" height="6" rx="1.5" fill="var(--brass)" stroke="var(--ink)" stroke-width="1"/>
+                  <rect x="243" y="272" width="11" height="6" rx="1.5" fill="var(--brass)" stroke="var(--ink)" stroke-width="1"/>
+                </g>
+              </svg>
+            </figure>
+          </div>
 
-        <template x-for="(block, i) in chapter.blocks" :key="i">
-          <div class="block"
-               :data-wide="$store.app.isWideBlock(block.type) ? 'true' : 'false'"
-               :data-gated="(block.afterPrediction || block.afterMission) ? 'true' : 'false'"
-               x-show="$store.app.blockVisible(block)"
-               x-transition.opacity.duration.250ms
-               x-intersect.once.threshold.1="$el.classList.add('is-revealed')">
+          <div class="hero__foot">
+            <button type="button" class="scroll-cue" @click="jumpTo(pCash().id)">
+              <span x-text="ui.scrollHintLabel"></span>
+              <span class="scroll-cue__line" aria-hidden="true"></span>
+            </button>
+          </div>
+        </section>
 
-            <!-- Copy blocks (final) -->
-            <template x-if="block.type === 'paragraph'">
-              <p class="prose" x-text="block.text"></p>
-            </template>
-
-            <template x-if="block.type === 'stat'">
-              <figure class="stat">
-                <figcaption class="stat__value" x-text="block.value"></figcaption>
-                <p class="stat__label" x-text="block.label"></p>
-              </figure>
-            </template>
-
-            <template x-if="block.type === 'quote'">
-              <blockquote class="quote">
-                <p class="quote__text" x-text="`“${block.text}”`"></p>
-                <cite class="quote__cite" x-text="block.cite"></cite>
-              </blockquote>
-            </template>
-
-            <!-- Shared predict-first card: wrong guesses give clues and never lock reading. -->
-            <template x-if="block.type === 'prediction'">
-              <div class="prediction" x-data="prediction(block.config)" :data-prediction-id="block.config.id">
-                <p class="prediction__kicker" x-text="block.config.kicker"></p>
-                <h3 class="prediction__prompt" :id="'prediction-prompt-' + block.config.id" x-text="block.config.prompt"></h3>
-                <div class="prediction__opts" role="group" :aria-labelledby="'prediction-prompt-' + block.config.id">
-                  <template x-for="(opt, oi) in block.config.options" :key="oi">
-                    <button type="button" class="prediction__opt" :class="optClass(oi)"
-                            :disabled="state.solved || state.revealed" @click="pick(oi)">
-                      <span x-text="opt.label"></span>
-                      <span class="prediction__tag" x-show="tagFor(oi)" x-text="tagFor(oi)"></span>
-                    </button>
-                  </template>
-                </div>
-                <p class="prediction__status" aria-live="polite" x-text="statusText"></p>
-                <p class="prediction__feedback" x-show="state.picked !== null" x-text="feedback"></p>
-                <div class="prediction__reveal" x-show="state.revealed" x-transition.opacity>
-                  <p class="prediction__reveal-label" x-text="block.config.revealLabel"></p>
-                  <p class="prediction__reveal-text" x-text="block.config.revealText"></p>
-                </div>
-                <div class="prediction__actions">
-                  <button type="button" class="prediction__btn prediction__btn--ghost" data-action="reveal"
-                          x-show="!state.revealed" @click="reveal()" x-text="$store.app.ui.showAnswerLabel"></button>
-                  <button type="button" class="prediction__btn" data-action="retry" x-show="wrong" @click="reset()"
-                          x-text="$store.app.ui.retryLabel"></button>
-                  <button type="button" class="prediction__btn prediction__btn--primary" data-action="practice"
-                          x-show="state.revealed && !state.solved" @click="reset()" x-text="$store.app.ui.practiceLabel"></button>
-                </div>
-              </div>
-            </template>
-
-            <!-- Ch.0: auto-typing terminal -->
-            <template x-if="block.type === 'typewriter'">
-              <div class="terminal" x-data="typewriter(block.config)"
-                   x-intersect.once.threshold.60="start()">
-                <div class="terminal__bar" aria-hidden="true">
-                  <span class="terminal__dot"></span><span class="terminal__dot"></span><span class="terminal__dot"></span>
-                  <span class="terminal__title">ledger — live capture</span>
-                </div>
-                <div class="terminal__body">
-                  <template x-for="(line, i) in rendered" :key="i">
-                    <p class="terminal__line" :class="lineClass(line)" x-text="line"></p>
-                  </template>
-                  <p class="terminal__line" x-show="!done">
-                    <span x-text="current"></span><span class="terminal__cursor" aria-hidden="true">▌</span>
-                  </p>
-                </div>
-                <div class="terminal__footer">
-                  <button type="button" class="terminal__btn" @click="done ? replay() : finish()"
-                          x-text="done ? config.replayLabel : config.skipLabel"></button>
-                </div>
-              </div>
-            </template>
-
-            <!-- Ch.1: 3% / 97% ratio bar -->
-            <template x-if="block.type === 'ratioBar'">
-              <div class="ratio" x-data="ratioBar(block.config)" x-intersect.once.threshold.60="shown = true">
-                <div class="ratio__bar" role="img"
-                     :aria-label="segments.map(s => s.pct + '% ' + s.label).join(', ')">
-                  <template x-for="(seg, i) in segments" :key="seg.label">
-                    <button type="button" class="ratio__seg" :data-tone="seg.tone"
-                            :style="`width: ${shown ? seg.pct : 0}%; transition-delay: ${i * 200}ms`"
-                            @mouseenter="hover = i" @mouseleave="hover = null"
-                            @focus="hover = i" @blur="hover = null"
-                            @click="toggle(i)">
-                      <span class="ratio__pct" x-text="seg.pct + '%'" x-show="seg.pct >= 10"></span>
-                    </button>
-                  </template>
-                </div>
-                <p class="ratio__note" :class="{ 'ratio__note--idle': activeIndex === null }" x-text="note" aria-live="polite"></p>
-                <div class="ratio__legend">
-                  <template x-for="(seg, i) in segments" :key="seg.label">
-                    <button type="button" class="ratio__legend-item" :data-tone="seg.tone"
-                            :aria-pressed="selected === i"
-                            @mouseenter="hover = i" @mouseleave="hover = null"
-                            @focus="hover = i" @blur="hover = null" @click="toggle(i)">
-                      <span class="ratio__dot" aria-hidden="true"></span>
-                      <span x-text="seg.label + ' ' + seg.pct + '%'"></span>
-                    </button>
-                  </template>
-                </div>
-              </div>
-            </template>
-
-            <!-- Ch.2: myth vs. reality flip card -->
-            <template x-if="block.type === 'mythcards'">
-              <div class="myth" x-data="mythcards(block.config)"
-                   x-intersect.once.threshold.50="stamped = true"
-                   :class="{ 'myth--stamped': stamped }" @banking:reset.window="resetCard()"
-                   x-effect="if ($refs.frontFace && $refs.backFace) { $refs.frontFace.inert = flipped; $refs.backFace.inert = !flipped; }">
-                <div class="myth__flip" :class="{ 'myth__flip--flipped': flipped }">
-                  <button type="button" class="myth__face myth__face--front" x-ref="frontFace" @click="showBack()"
-                          :tabindex="flipped ? -1 : 0" :aria-hidden="flipped ? 'true' : 'false'"
-                          :aria-label="block.config.frontAriaLabel">
-                    <span class="myth__tag" x-text="block.config.frontTag"></span>
-                    <ol class="myth__steps">
-                      <template x-for="(s, i) in steps" :key="i"><li x-text="s"></li></template>
-                    </ol>
-                    <span class="myth__stamp" x-text="block.config.stampText" aria-hidden="true"></span>
-                    <span class="myth__hint" x-text="block.config.frontHint"></span>
-                  </button>
-                  <button type="button" class="myth__face myth__face--back" x-ref="backFace" @click="showFront()"
-                          :tabindex="flipped ? 0 : -1" :aria-hidden="flipped ? 'false' : 'true'"
-                          :aria-label="$store.app.ui.mythBackLabel">
-                    <span class="myth__tag myth__tag--green" x-text="block.config.backTag"></span>
-                    <p class="myth__debunk" x-text="debunk"></p>
-                    <span class="myth__tag myth__tag--green" x-text="block.config.truthTag"></span>
-                    <p class="myth__reality" x-text="reality"></p>
-                    <span class="myth__hint" x-text="block.config.backHint"></span>
-                  </button>
-                </div>
-              </div>
-            </template>
-
-            <!-- Ch.3–4: double-entry T-account simulator -->
-            <template x-if="block.type === 'taccount'">
-              <div class="tacct" x-data="tAccount(block.config)" :data-step="view.phase" :data-mode="mode"
-                   @banking:reset.window="onGlobalReset()">
-                <div class="tacct__hyp" x-show="config.hypothesis">
-                  <p class="tacct__hyp-prompt" x-text="config.hypothesis.prompt"></p>
-                  <div class="tacct__hyp-opts">
-                    <template x-for="(opt, i) in hypothesisOptions" :key="i">
-                      <button type="button" class="tacct__hyp-opt"
-                              :class="{ 'tacct__hyp-opt--picked': hypothesis === i }"
-                              :aria-pressed="hypothesis === i" @click="pickHypothesis(i)" x-text="opt.label"></button>
-                    </template>
-                  </div>
-                  <p class="tacct__hyp-status" x-show="!(tested && hypothesis !== null)" x-text="config.hypothesisStatus"></p>
-                  <div class="tacct__hyp-verdict" x-show="tested && hypothesis !== null">
-                    <span class="tacct__hyp-verdict-tag" x-text="hyp.matches ? config.matchedTag : config.differedTag"></span>
-                    <p class="tacct__hyp-verdict-text" x-text="hyp.feedback"></p>
-                  </div>
-                  <button type="button" class="tacct__btn tacct__btn--small" x-show="hypothesis !== null"
-                          @click="hypothesis = null" x-text="config.changeHypothesisLabel"></button>
-                </div>
-
-                <div class="tacct__setup" data-tacct-setup x-show="mode === 'repay' && view.phase === 'idle'">
-                  <p class="tacct__setup-note" x-text="config.setupNote"></p>
-                  <div class="tacct__setup-actions">
-                    <button type="button" class="tacct__btn tacct__btn--primary" @click="act('approve')"
-                            x-text="config.setupApproveLabel"></button>
-                    <button type="button" class="tacct__btn" data-tacct-review-create
-                            @click="goTo('the-machine', '.tacct')" x-text="config.reviewCreateLabel"></button>
-                  </div>
-                </div>
-
-                <div class="tacct__panel">
-                  <p class="tacct__bank" x-text="config.bankLabel"></p>
-                  <div class="tacct__cols">
-                    <div class="tacct__col" data-side="assets">
-                      <h3 class="tacct__side"><b class="tacct__side-title" x-text="config.assetTitle"></b>
-                        <span x-text="config.assetSub"></span></h3>
-                      <div class="tacct__entries" role="list">
-                        <div class="tacct__entry tacct__entry--loan" role="listitem" x-show="view.showEntries"
-                             :class="{ 'tacct__entry--deleted': view.principalDeleted }"
-                             :aria-label="entryAria(config.loanEntryLabel)">
-                          <span class="tacct__desc" x-text="config.loanEntryLabel"></span>
-                          <span class="tacct__amt" x-text="fmtSigned(view.principal)"></span>
+        <!-- Plate I: cash and ink -->
+        <section class="plate-section" id="cash-and-ink" data-kind="cashInk" :aria-labelledby="pCash().id + '-title'">
+          <div class="plate-section__inner">
+            <div class="plate-steps">
+              <p class="plate-kicker" x-text="pCash().kicker"></p>
+              <h2 class="plate-title" :id="pCash().id + '-title'" x-text="pCash().title"></h2>
+              <article class="story-step" data-step-index="0" :class="stepClass('cashInk', 0)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pCash().steps[0].tag"></span></p>
+                <p class="story-step__text" x-text="pCash().steps[0].text"></p>
+              </article>
+              <article class="story-step" data-step-index="1" :class="stepClass('cashInk', 1)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pCash().steps[1].tag"></span></p>
+                <p class="story-step__text" x-text="pCash().steps[1].text"></p>
+              </article>
+              <article class="story-step" data-step-index="2" :class="stepClass('cashInk', 2)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pCash().steps[2].tag"></span></p>
+                <p class="story-step__text" x-text="pCash().steps[2].text"></p>
+              </article>
                         </div>
-                      </div>
-                      <div class="tacct__net">
-                        <span x-text="config.netLabel"></span>
-                        <strong class="tacct__net-val" data-net="assets" x-text="fmtSigned(view.assetDelta)"></strong>
-                      </div>
-                    </div>
-                    <div class="tacct__col" data-side="liabilities">
-                      <h3 class="tacct__side"><b class="tacct__side-title" x-text="config.liabilityTitle"></b>
-                        <span x-text="config.liabilitySub"></span></h3>
-                      <div class="tacct__entries" role="list">
-                        <div class="tacct__entry tacct__entry--dep" role="listitem" x-show="view.showEntries"
-                             :class="{ 'tacct__entry--deleted': view.principalDeleted }"
-                             :aria-label="entryAria(config.depositEntryLabel)">
-                          <span class="tacct__desc" x-text="config.depositEntryLabel"></span>
-                          <span class="tacct__amt" x-text="fmtSigned(view.principal)"></span>
-                        </div>
-                      </div>
-                      <div class="tacct__net">
-                        <span x-text="config.netLabel"></span>
-                        <strong class="tacct__net-val" data-net="liabilities" x-text="fmtSigned(view.liabilityDelta)"></strong>
-                      </div>
-                    </div>
-                  </div>
 
-                  <div class="tacct__loc" x-show="view.phase === 'approved' || view.phase === 'spent'">
-                    <p class="tacct__loc-title" x-text="config.locationTitle"></p>
-                    <div class="tacct__loc-pills">
-                      <div class="tacct__loc-pill">
-                        <span x-text="config.borrowerLabel"></span>
-                        <strong data-loc-borrower x-text="fmt(view.borrowerDeposit)"></strong>
-                      </div>
-                      <div class="tacct__loc-arrow" aria-hidden="true">→</div>
-                      <div class="tacct__loc-pill">
-                        <span x-text="config.sellerLabel"></span>
-                        <strong data-loc-seller x-text="fmt(view.sellerDeposit)"></strong>
-                      </div>
-                    </div>
-                    <p class="tacct__settle" x-show="view.phase === 'spent'" x-text="config.settlementNote"></p>
-                  </div>
+            <div class="plate-stage-wrap">
+              <figure class="plate-frame">
+                <div class="plate-frame__top">
+                  <span class="plate-frame__numeral"><span x-text="ui.platePrefix"></span> <span x-text="pCash().numeral"></span></span>
+                  <span class="plate-frame__label" x-text="pCash().label"></span>
+                </div>
+                <div class="plate-canvas">
+                  <svg class="plate-svg" viewBox="0 0 760 540" role="img" :aria-label="pCash().title">
+                    <defs>
+                      <linearGradient id="cash-brass" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f1d999"/>
+                        <stop offset="50%" stop-color="#d7b266"/>
+                        <stop offset="100%" stop-color="#b98e3d"/>
+                      </linearGradient>
+                      <pattern id="cash-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+                        <line x1="0" y1="0" x2="0" y2="6" stroke="#a89268" stroke-width="0.8" opacity="0.4"/>
+                      </pattern>
+                    </defs>
 
-                  <div class="tacct__meter money-meter" :class="{ 'money-meter--deleted': view.principalDeleted }">
-                    <span class="money-meter__label" x-text="config.moneyStockLabel"></span>
-                    <strong class="money-meter__val" x-text="fmtSigned(view.depositMoneyCreated)"></strong>
-                    <span class="money-meter__tag" x-show="view.principalDeleted" x-text="config.moneyDeletedTag"></span>
-                  </div>
+                    <!-- Left: cash vignette -->
+                    <g :opacity="ciCashOpacity" style="transition: opacity 500ms ease">
+                      <g transform="rotate(-6 120 278)">
+                        <rect x="42" y="252" width="156" height="68" rx="4" fill="#eadec2" stroke="var(--ink)" stroke-width="1.2"/>
+                      </g>
+                      <g transform="rotate(-2 120 268)">
+                        <rect x="40" y="242" width="156" height="68" rx="4" fill="#f5ecd4" stroke="var(--ink)" stroke-width="1.2"/>
+                      </g>
+                      <g transform="rotate(3 120 256)">
+                        <rect x="42" y="232" width="156" height="68" rx="4" fill="#faf3df" stroke="var(--ink)" stroke-width="1.3"/>
+                        <rect x="49" y="239" width="142" height="54" rx="3" fill="none" stroke="var(--brass)" stroke-width="0.9"/>
+                        <ellipse cx="120" cy="266" rx="34" ry="20" fill="url(#cash-hatch)" stroke="var(--ink)" stroke-width="0.9"/>
+                        <circle cx="64" cy="266" r="9" fill="none" stroke="var(--brass)" stroke-width="1.2"/>
+                        <circle cx="176" cy="266" r="9" fill="none" stroke="var(--brass)" stroke-width="1.2"/>
+                      </g>
+                      <!-- Coin stack -->
+                      <ellipse cx="120" cy="178" rx="54" ry="19" fill="url(#cash-brass)" stroke="var(--ink)" stroke-width="1.2"/>
+                      <path d="M66 178 v14 a54 19 0 0 0 108 0 v-14" fill="url(#cash-brass)" stroke="var(--ink)" stroke-width="1.2"/>
+                      <path d="M66 166 v12 a54 19 0 0 0 108 0 v-12" fill="url(#cash-brass)" stroke="var(--ink)" stroke-width="1.1"/>
+                      <ellipse cx="120" cy="164" rx="54" ry="19" fill="#ecd18e" stroke="var(--ink)" stroke-width="1.3"/>
+                      <ellipse cx="120" cy="164" rx="41" ry="13" fill="none" stroke="var(--brass)" stroke-width="1.2"/>
+                      <path d="M105 163 q15 -8 30 0 M108 167 q12 -5 24 0" fill="none" stroke="var(--ink)" stroke-width="1" opacity="0.6"/>
+                      <text x="120" y="102" text-anchor="middle" class="svg-big" font-size="54" fill="var(--oxblood)" x-text="cCash.cashPct"></text>
+                      <text x="120" y="348" text-anchor="middle" class="svg-small" x-text="cCash.cashLabel"></text>
+                    </g>
 
-                  <div class="tacct__profit" x-show="view.interestIncome > 0">
-                    <div class="tacct__profit-row">
-                      <span class="tacct__desc" x-text="config.interestTag"></span>
-                      <strong class="tacct__interest-amt" data-interest-amt x-text="fmtSigned(view.interestIncome)"></strong>
-                    </div>
-                    <p class="tacct__interest-note" x-text="config.interestNote"></p>
-                  </div>
+                    <line x1="234" y1="42" x2="234" y2="432" stroke="var(--ink)" stroke-width="0.8" stroke-dasharray="3 5" opacity="0.35"/>
 
-                  <div class="tacct__controls">
-                    <button type="button" class="tacct__btn" data-tacct-back @click="act('back')"
-                            :disabled="view.phase === 'idle'" :aria-label="config.backLabel" x-text="config.backLabel"></button>
-                    <button type="button" class="tacct__btn tacct__btn--primary" data-tacct-primary
-                            @click="primary()" x-text="actionLabel"></button>
-                    <button type="button" class="tacct__btn" data-tacct-spend-first
-                            x-show="mode === 'repay' && view.phase === 'approved'" @click="act('spend')"
-                            x-text="config.spendFirstLabel"></button>
-                    <button type="button" class="tacct__btn" data-tacct-auto x-show="mode === 'create'"
-                            @click="toggleAuto()" :disabled="view.phase !== 'idle' && view.phase !== 'approved'"
-                            :aria-pressed="autoplay !== null" x-text="autoplay ? config.pauseLabel : config.autoLabel"></button>
-                    <button type="button" class="tacct__btn" data-tacct-reset @click="act('reset')"
-                            :aria-label="config.resetLabel" x-text="config.resetLabel"></button>
-                  </div>
-                  <p class="tacct__caption" aria-live="polite" x-text="caption"></p>
-                  <p class="tacct__footnote" x-text="config.footnote"></p>
-                </div>
-              </div>
-            </template>
+                    <!-- Right: commercial ledger -->
+                    <g :opacity="ciBankOpacity" style="transition: opacity 500ms ease">
+                      <rect x="254" y="40" width="472" height="390" rx="5" fill="#fdfaf2" stroke="var(--ink)" stroke-width="1.3"/>
+                      <rect x="261" y="47" width="458" height="376" rx="3" fill="none" stroke="var(--brass)" stroke-width="0.8" opacity="0.6"/>
+                      <rect x="254" y="40" width="472" height="44" rx="5" fill="#efe6d1"/>
+                      <text x="272" y="67" class="svg-heading" x-text="cCash.ledgerTitle"></text>
+                      <text x="276" y="112" class="svg-small" x-text="cCash.holderHeader"></text>
+                      <text x="632" y="112" text-anchor="end" class="svg-small" x-text="cCash.balanceHeader"></text>
+                      <text x="702" y="112" text-anchor="end" class="svg-small" x-text="cCash.changeHeader"></text>
+                      <line x1="274" y1="121" x2="706" y2="121" stroke="var(--ink)" stroke-width="1"/>
 
-            <!-- Ch.4: 4-panel mini-comic -->
-            <template x-if="block.type === 'comic'">
-              <div class="comic" x-data="comic(block.config)" @banking:reset.window="active = 0">
-                <div class="comic__head">
-                  <p class="comic__title" x-text="config.title"></p>
-                  <span class="comic__step" data-comic-step x-text="stepLabel"></span>
-                </div>
-                <div class="comic__progress" aria-hidden="true">
-                  <span :style="'width: ' + progressPct + '%'"></span>
-                </div>
-                <div class="comic__stage" :class="{ 'comic__stage--final': isLast }">
-                  <span class="comic__num" x-text="('0' + (active + 1)).slice(-2)"></span>
-                  <p class="comic__panel-text" x-text="currentPanel"></p>
-                </div>
-                <div class="comic__tabs" role="group" :aria-label="config.title">
-                  <template x-for="(label, i) in panelLabels" :key="i">
-                    <button type="button" class="comic__tab" :class="{ 'comic__tab--active': active === i }"
-                            :aria-pressed="active === i" @click="select(i)" x-text="label"></button>
-                  </template>
-                </div>
-                <div class="comic__controls">
-                  <button type="button" class="tacct__btn comic__prev" @click="prev()" :disabled="isFirst"
-                          x-text="config.prevLabel"></button>
-                  <button type="button" class="tacct__btn comic__next" @click="next()" :disabled="isLast"
-                          x-text="config.nextLabel"></button>
-                </div>
-              </div>
-            </template>
+                      <g>
+                        <rect x="274" y="130" width="432" height="48" rx="4" :fill="ciRowFill(0)" style="transition: fill 350ms"/>
+                        <line x1="274" y1="178" x2="706" y2="178" stroke="#cdbfa4" stroke-width="0.8"/>
+                        <text x="284" y="160" class="svg-body" x-text="cCash.accounts[0].name"></text>
+                        <text x="632" y="161" text-anchor="end" class="svg-num" font-size="19" data-ci-balance="0" x-text="ciBalanceText(0)"></text>
+                        <text x="702" y="161" text-anchor="end" class="svg-delta" :fill="ciPaid ? 'var(--oxblood)' : 'var(--ink-soft)'" data-ci-delta="0" x-text="ciDeltaText(0)"></text>
+                      </g>
+                      <g>
+                        <rect x="274" y="186" width="432" height="48" rx="4" :fill="ciRowFill(1)" style="transition: fill 350ms"/>
+                        <line x1="274" y1="234" x2="706" y2="234" stroke="#cdbfa4" stroke-width="0.8"/>
+                        <text x="284" y="216" class="svg-body" x-text="cCash.accounts[1].name"></text>
+                        <text x="632" y="217" text-anchor="end" class="svg-num" font-size="19" data-ci-balance="1" x-text="ciBalanceText(1)"></text>
+                        <text x="702" y="217" text-anchor="end" class="svg-delta" :fill="ciPaid ? 'var(--teal)' : 'var(--ink-soft)'" data-ci-delta="1" x-text="ciDeltaText(1)"></text>
+                      </g>
+                      <g>
+                        <rect x="274" y="242" width="432" height="48" rx="4" :fill="ciRowFill(2)" style="transition: fill 350ms"/>
+                        <line x1="274" y1="290" x2="706" y2="290" stroke="#cdbfa4" stroke-width="0.8"/>
+                        <text x="284" y="272" class="svg-body" x-text="cCash.accounts[2].name"></text>
+                        <text x="632" y="273" text-anchor="end" class="svg-num" font-size="19" data-ci-balance="2" x-text="ciBalanceText(2)"></text>
+                        <text x="702" y="273" text-anchor="end" class="svg-delta" fill="var(--ink-soft)" x-text="ciDeltaText(2)"></text>
+                      </g>
 
-            <!-- Ch.5: lending line chart -->
-            <template x-if="block.type === 'chart'">
-              <figure class="chart" x-data="lendingChart(block.config)" @banking:reset.window="onGlobalReset()">
-                <figcaption class="chart__title">
-                  <span x-text="config.title"></span>
-                  <span class="chart__unit" x-text="config.unit"></span>
-                </figcaption>
-                <div class="chart__kpis">
-                  <div class="chart__kpi" data-kpi="mortgage">
-                    <span class="chart__kpi-label" x-text="config.mortgageLabel"></span>
-                    <strong class="chart__kpi-val" x-text="kpiVal('mortgage')"></strong>
-                    <div class="chart__kpi-delta">
-                      <strong class="chart__kpi-delta-val" x-text="kpiDelta('mortgage')"></strong>
-                      <span x-text="deltaLabel"></span>
-                    </div>
-                  </div>
-                  <div class="chart__kpi" data-kpi="business">
-                    <span class="chart__kpi-label" x-text="config.businessLabel"></span>
-                    <strong class="chart__kpi-val" x-text="kpiVal('business')"></strong>
-                    <div class="chart__kpi-delta">
-                      <strong class="chart__kpi-delta-val" x-text="kpiDelta('business')"></strong>
-                      <span x-text="deltaLabel"></span>
-                    </div>
-                  </div>
-                  <div class="chart__kpi" data-kpi="prices" x-show="overlay">
-                    <span class="chart__kpi-label" x-text="config.pricesLabel"></span>
-                    <strong class="chart__kpi-val" x-text="kpiVal('prices')"></strong>
-                    <div class="chart__kpi-delta">
-                      <strong class="chart__kpi-delta-val" x-text="kpiDelta('prices')"></strong>
-                      <span x-text="deltaLabel"></span>
-                    </div>
-                  </div>
-                </div>
-                <div class="chart__scroll">
-                  <!-- Literal SVG nodes only: HTML parser foreign content does not
-                       support Alpine x-for template fragments reliably here. -->
-                  <svg x-ref="svg" class="chart__svg" role="img" :aria-label="ariaSummary">
-                    <line class="chart__grid" :x1="leftPad" :x2="viewW - rightPad" :y1="y(0)" :y2="y(0)"></line>
-                    <line class="chart__grid" :x1="leftPad" :x2="viewW - rightPad" :y1="y(100)" :y2="y(100)"></line>
-                    <line class="chart__grid" :x1="leftPad" :x2="viewW - rightPad" :y1="y(200)" :y2="y(200)"></line>
-                    <line class="chart__grid" :x1="leftPad" :x2="viewW - rightPad" :y1="y(300)" :y2="y(300)"></line>
-                    <text class="chart__tick" :x="leftPad - 8" :y="y(0) + 4" text-anchor="end">0</text>
-                    <text class="chart__tick" :x="leftPad - 8" :y="y(100) + 4" text-anchor="end">100</text>
-                    <text class="chart__tick" :x="leftPad - 8" :y="y(200) + 4" text-anchor="end">200</text>
-                    <text class="chart__tick" :x="leftPad - 8" :y="y(300) + 4" text-anchor="end">300</text>
-                    <text class="chart__tick" :x="x(0)" :y="viewH - 10" text-anchor="start" x-text="from"></text>
-                    <text class="chart__tick" :x="x(midIndex)" :y="viewH - 10" text-anchor="middle" x-text="mid"></text>
-                    <text class="chart__tick" :x="x(n - 1)" :y="viewH - 10" text-anchor="end" x-text="to"></text>
+                      <!-- 97% bank money medallion -->
+                      <circle cx="336" cy="370" r="38" fill="#e9f1ec" stroke="var(--teal)" stroke-width="1.6"/>
+                      <circle cx="336" cy="370" r="31" fill="none" stroke="var(--teal)" stroke-width="0.7" stroke-dasharray="2 3"/>
+                      <text x="336" y="380" text-anchor="middle" class="svg-big" font-size="28" fill="var(--teal)" x-text="cCash.bankMoneyPct"></text>
+                      <text x="388" y="365" class="svg-body" font-size="17" x-text="cCash.bankMoneyLabel"></text>
+                      <path d="M388 376 H692" stroke="var(--teal)" stroke-width="1" opacity="0.45"/>
+                      <path d="M388 386 H616" stroke="var(--teal)" stroke-width="1" opacity="0.28"/>
+                    </g>
 
-                    <line class="chart__cursor" :x1="x(idx)" :x2="x(idx)" :y1="topPad" :y2="viewH - bottomPad"></line>
-                    <path class="chart__line" data-tone="amber" :class="{ 'chart__line--drawn': drawn }" :d="mortgagePath" fill="none"></path>
-                    <path class="chart__line" data-tone="green" :class="{ 'chart__line--drawn': drawn }" :d="businessPath" fill="none"></path>
-                    <path class="chart__line chart__line--prices" x-show="overlay" :class="{ 'chart__line--drawn': drawn }" :d="pricesPath" fill="none"></path>
-                    <circle class="chart__dot" data-tone="amber" :cx="x(idx)" :cy="y(currentValues.mortgage)" r="4.5"></circle>
-                    <circle class="chart__dot" data-tone="green" :cx="x(idx)" :cy="y(currentValues.business)" r="4.5"></circle>
-                    <circle class="chart__dot chart__dot--prices" x-show="overlay" :cx="x(idx)" :cy="y(currentValues.prices)" r="4.5"></circle>
+                    <!-- Proportional 3% / 97% bar -->
+                    <rect x="48" y="462" width="664" height="24" rx="12" fill="var(--teal)"/>
+                    <path d="M48 474 a12 12 0 0 1 12 -12 h8 v24 h-8 a12 12 0 0 1 -12 -12 z" fill="var(--brass)"/>
+                    <rect x="48" y="462" width="664" height="24" rx="12" fill="none" stroke="var(--ink)" stroke-width="1"/>
+                    <text x="48" y="508" class="svg-small" fill="var(--brass-ink)" x-text="cCash.cashPct + ' - ' + cCash.cashLabel"></text>
+                    <text x="712" y="508" text-anchor="end" class="svg-small" fill="var(--teal-deep)" x-text="cCash.bankMoneyPct + ' - ' + cCash.bankMoneyLabel"></text>
                   </svg>
                 </div>
-                <div class="chart__scrub">
-                  <div class="chart__scrub-head">
-                    <span class="chart__scrub-label" x-text="config.scrubLabel"></span>
-                    <output class="chart__year-out" data-chart-year-out x-text="year"></output>
-                  </div>
-                  <input type="range" class="chart__range" :min="from" :max="to" step="1" :value="year"
-                         @input="setYear($event.target.value)" :aria-label="config.scrubLabel">
-                </div>
-                <div class="chart__presets" role="group" :aria-label="config.presetYearsLabel">
-                  <template x-for="yr in yearPresets" :key="yr">
-                    <button type="button" class="chart__preset" :class="{ 'chart__preset--active': year === yr }"
-                            :aria-pressed="year === yr" @click="setYear(yr)" x-text="yr"></button>
-                  </template>
-                </div>
-                <div class="chart__actions">
-                  <button type="button" class="chart__btn chart__btn--primary" data-chart-play
-                          @click="play()" :aria-pressed="playing"
-                          x-text="playing ? config.pauseLabel : config.playLabel"></button>
-                  <button type="button" class="chart__btn" data-chart-overlay
-                          @click="toggleOverlay()" :aria-pressed="overlay"
-                          x-text="overlay ? config.overlayHideLabel : config.overlayShowLabel"></button>
-                </div>
-                <p class="chart__caption" aria-live="polite" x-text="caption"></p>
+                <figcaption class="plate-frame__caption">
+                  <span class="plate-frame__counter" x-text="stepCounter('cashInk')"></span>
+                  <span class="plate-frame__text" aria-live="polite" x-text="captionOf('cashInk')"></span>
+                </figcaption>
               </figure>
-            </template>
-
-            <!-- Ch.6: route-the-credit flow comparison -->
-            <template x-if="block.type === 'flow'">
-              <div class="flow" x-data="flowDiagram(block.config)" @banking:reset.window="onGlobalReset()">
-                <div class="flow__top">
-                  <span class="flow__label" x-text="config.allocationLabel"></span>
-                  <strong class="flow__total-amt" x-text="fmt(amount)"></strong>
-                </div>
-                <div class="flow__bar" aria-hidden="true">
-                  <span class="flow__seg" data-tone="amber" :style="'width: ' + alloc.houseShare + '%'"></span>
-                  <span class="flow__seg" data-tone="green" :style="'width: ' + alloc.businessShare + '%'"></span>
-                </div>
-                <div class="flow__bar-legend">
-                  <span x-text="config.housingShareLabel + ': ' + alloc.houseShare + '%'"></span>
-                  <span x-text="config.businessShareLabel + ': ' + alloc.businessShare + '%'"></span>
-                </div>
-
-                <p class="flow__group-label" x-text="config.presetLabel"></p>
-                <div class="flow__presets" role="group" :aria-label="config.presetLabel">
-                  <template x-for="p in presets" :key="p.id">
-                    <button type="button" class="flow__preset" :data-preset-id="p.id"
-                            :aria-pressed="isPreset(p)" @click="choosePreset(p)" x-text="p.label"></button>
-                  </template>
-                </div>
-
-                <div class="flow__slider-block">
-                  <div class="flow__slider-head">
-                    <span class="flow__group-label" x-text="config.businessShareLabel"></span>
-                    <output class="flow__output" data-share-output x-text="shareOutput"></output>
+                <div class="plate-under">
+  <div class="plate-controls">
+                    <button type="button" class="plate-btn plate-btn--primary" data-ci-pay :aria-pressed="ciPaid ? 'true' : 'false'" @click="toggleCiPayment()" x-text="ciPayButtonLabel"></button>
+                    <p class="plate-note" data-ci-note x-text="ciNoteText"></p>
                   </div>
-                  <input type="range" class="flow__range" min="0" max="100" step="5" :value="businessShare"
-                         @input="setShare($event.target.value)" :aria-label="config.businessShareLabel">
-                </div>
-                <p class="flow__note" x-text="config.scenarioNote"></p>
-
-                <div class="flow__panels">
-                  <template x-for="s in scenarios" :key="s.id">
-                    <div class="flow__panel" :data-tone="s.tone" :data-scenario="s.id">
-                      <h4 class="flow__ptitle" x-text="s.label"></h4>
-                      <div class="flow__amount-row">
-                        <span class="flow__alloc-label" x-text="config.allocatedLabel"></span>
-                        <strong class="flow__amt" data-panel-amount x-text="fmt(scenarioView(s).amount)"></strong>
-                      </div>
-                      <div class="flow__metric">
-                        <span class="flow__metric-label" x-text="scenarioView(s).indicatorLabel"></span>
-                        <strong class="flow__metric-val" data-metric-val x-text="scenarioView(s).indicatorValue"></strong>
-                      </div>
-                      <p class="flow__full-note" x-text="config.fullAmountNote"></p>
-                      <ul class="flow__points">
-                        <template x-for="(pt, pi) in s.points" :key="pi">
-                          <li x-text="pt"></li>
-                        </template>
-                      </ul>
-                      <div class="flow__incentive">
-                        <span class="flow__incentive-tag" x-text="config.incentiveLabel"></span>
-                        <p x-text="s.incentive"></p>
-                      </div>
-                    </div>
-                  </template>
-                </div>
-                <p class="flow__complete" data-flow-complete x-show="$store.app.completed['the-fix']" x-text="config.completeNote"></p>
-                <p class="sr-only" aria-live="polite" x-text="statusText"></p>
-              </div>
-            </template>
-
-            <!-- Ch.6: China timeline strip -->
-            <template x-if="block.type === 'timeline'">
-              <ol class="timeline" x-data="{ shown: false }" x-intersect.once.threshold.50="shown = true"
-                  :class="{ 'timeline--shown': shown }">
-                <template x-for="(ev, i) in block.config.events" :key="i">
-                  <li class="timeline__ev" :style="`transition-delay: ${i * 300}ms`">
-                    <span class="timeline__year" x-text="ev.year"></span>
-                    <span class="timeline__text" x-text="ev.text"></span>
-                  </li>
-                </template>
-              </ol>
-            </template>
-
-            <!-- Ch.7: transfer quiz -->
-            <template x-if="block.type === 'quiz'">
-              <div class="quiz" x-data="quizCard(block.config)" @banking:reset.window="onGlobalReset()">
-                <div class="quiz__head">
-                  <p class="quiz__title" x-text="title"></p>
-                  <p class="quiz__progress" aria-live="polite" x-text="progressText"></p>
-                </div>
-                <div class="quiz__partial" data-quiz-partial x-show="showPartial" x-text="partialText"></div>
-                <template x-for="(q, qi) in questions" :key="qi">
-                  <div class="quiz__card" :data-q-index="qi" :class="cardClass(qi)">
-                    <h4 class="quiz__q">
-                      <span class="quiz__qnum" x-text="caseTag(qi)"></span>
-                      <span x-text="q.q"></span>
-                    </h4>
-                    <div class="quiz__opts">
-                      <template x-for="(opt, oi) in q.options" :key="oi">
-                        <button type="button" class="quiz__opt" :class="optClass(qi, oi)"
-                                :disabled="qState(qi).solved || qState(qi).revealed" @click="pick(qi, oi)">
-                          <span class="quiz__opt-label" x-text="opt.label"></span>
-                          <span class="quiz__tag" x-show="tagFor(qi, oi) !== ''" x-text="tagFor(qi, oi)"></span>
-                        </button>
-                      </template>
-                    </div>
-                    <p class="quiz__clue" x-show="qState(qi).picked !== null && !qState(qi).revealed" x-text="optionFeedback(qi)"></p>
-                    <p class="quiz__why" x-show="qState(qi).revealed" x-text="q.why"></p>
-                    <div class="quiz__actions">
-                      <button type="button" class="quiz__action quiz__action--primary" data-quiz-action="retry"
-                              x-show="isWrong(qi)" @click="resetQuestion(qi)" x-text="$store.app.ui.retryLabel"></button>
-                      <button type="button" class="quiz__action" data-quiz-action="reveal"
-                              x-show="!qState(qi).solved && !qState(qi).revealed" @click="reveal(qi)"
-                              x-text="$store.app.ui.showAnswerLabel"></button>
-                      <button type="button" class="quiz__action quiz__action--primary" data-quiz-action="practice"
-                              x-show="qState(qi).revealed && !qState(qi).solved" @click="resetQuestion(qi)"
-                              x-text="$store.app.ui.practiceLabel"></button>
-                      <button type="button" class="quiz__action quiz__action--quiet" data-quiz-action="replay"
-                              @click="toggleReplay(qi)" :aria-expanded="isReplayOpen(qi)" x-text="q.replayLabel"></button>
-                    </div>
-                    <div class="replay" :data-phase="view.phase" x-show="isReplayOpen(qi)" x-data="mechanismReplay(q.replay)"
-                         @banking:reset.window="reset()" x-transition.opacity.duration.200ms>
-                      <template x-if="config.kind === 'create'">
-                        <div class="replay__body">
-                          <div class="replay__grid">
-                            <div class="replay__row" :class="{ 'replay__row--deleted': view.principalDeleted }">
-                              <span x-text="config.assetLabel"></span>
-                              <strong data-replay-net x-text="fmtSigned(view.assetDelta)"></strong>
-                            </div>
-                            <div class="replay__row" :class="{ 'replay__row--deleted': view.principalDeleted }">
-                              <span x-text="config.depositLabel"></span>
-                              <strong data-replay-net x-text="fmtSigned(view.liabilityDelta)"></strong>
-                            </div>
-                          </div>
-                          <p class="replay__interest" data-replay-interest x-show="view.interestIncome > 0">
-                            <span x-text="config.interestIncomeLabel"></span>
-                            <strong data-replay-interest-amt x-text="fmtSigned(view.interestIncome)"></strong>
-                          </p>
-                          <div class="replay__controls">
-                            <button type="button" class="replay__btn replay__btn--primary" data-replay-primary
-                                    @click="primary()" x-text="primaryLabel"></button>
-                            <button type="button" class="replay__btn" data-replay-reset
-                                    @click="reset()" x-text="config.resetLabel"></button>
-                          </div>
-                          <p class="replay__note" x-text="config.localNote"></p>
-                        </div>
-                      </template>
-                      <template x-if="config.kind === 'repay'">
-                        <div class="replay__body">
-                          <div class="replay__grid">
-                            <div class="replay__row" :class="{ 'replay__row--deleted': view.principalDeleted }">
-                              <span x-text="config.assetLabel"></span>
-                              <strong data-replay-net x-text="fmtSigned(view.assetDelta)"></strong>
-                            </div>
-                            <div class="replay__row" :class="{ 'replay__row--deleted': view.principalDeleted }">
-                              <span x-text="config.depositLabel"></span>
-                              <strong data-replay-net x-text="fmtSigned(view.liabilityDelta)"></strong>
-                            </div>
-                          </div>
-                          <p class="replay__interest" data-replay-interest x-show="view.interestIncome > 0">
-                            <span x-text="config.interestIncomeLabel"></span>
-                            <strong data-replay-interest-amt x-text="fmtSigned(view.interestIncome)"></strong>
-                          </p>
-                          <div class="replay__controls">
-                            <button type="button" class="replay__btn replay__btn--primary" data-replay-primary
-                                    @click="primary()" x-text="primaryLabel"></button>
-                            <button type="button" class="replay__btn" data-replay-reset
-                                    @click="reset()" x-text="config.resetLabel"></button>
-                          </div>
-                          <p class="replay__note" x-text="config.localNote"></p>
-                        </div>
-                      </template>
-                      <template x-if="config.kind === 'flows'">
-                        <div class="replay__body">
-                          <div class="replay__presets">
-                            <button type="button" class="replay__btn" :aria-pressed="flowShare === 0"
-                                    @click="setFlowShare(0)" x-text="config.housingLabel"></button>
-                            <button type="button" class="replay__btn" :aria-pressed="flowShare === 100"
-                                    @click="setFlowShare(100)" x-text="config.businessLabel"></button>
-                          </div>
-                          <div class="replay__grid">
-                            <div class="replay__row">
-                              <span x-text="config.housingRowLabel"></span>
-                              <strong x-text="fmt(allocation.houseAmount)"></strong>
-                            </div>
-                            <div class="replay__row">
-                              <span x-text="config.businessRowLabel"></span>
-                              <strong x-text="fmt(allocation.businessAmount)"></strong>
-                            </div>
-                          </div>
-                          <p class="replay__jobs">
-                            <span x-text="config.jobsLabel"></span>
-                            <strong x-text="allocation.illustrativeJobs"></strong>
-                          </p>
-                          <div class="replay__controls">
-                            <button type="button" class="replay__btn" data-replay-reset
-                                    @click="reset()" x-text="config.resetLabel"></button>
-                          </div>
-                          <p class="replay__note" x-text="config.localNote"></p>
-                        </div>
-                      </template>
-                    </div>
-                  </div>
-                </template>
-                <div class="quiz__final" x-show="complete" x-transition.opacity.duration.400ms>
-                  <p class="quiz__final-tag" x-text="config.finalTag"></p>
-                  <p class="quiz__score">
-                    <strong class="quiz__frac" x-text="score + '/' + questions.length"></strong>
-                    <span class="quiz__verdict" x-text="verdict()"></span>
-                  </p>
-                  <p class="quiz__final-meta" x-text="finalScoreText"></p>
-                  <p class="quiz__ledger" x-text="config.finalLine"></p>
+                  <p class="plate-margin-note" x-text="pCash().marginNote"></p>
                 </div>
               </div>
-            </template>
-
-            <!-- Ch.7: further reading -->
-            <template x-if="block.type === 'links'">
-              <div class="links">
-                <p class="links__title">GO DEEPER</p>
-                <ul class="links__list">
-                  <template x-for="item in block.config.items" :key="item.url">
-                    <li>
-                      <a class="links__a" :href="item.url" target="_blank" rel="noopener">
-                        <span x-text="item.label"></span>
-                        <span class="links__arrow" aria-hidden="true">↗</span>
-                      </a>
-                    </li>
-                  </template>
-                </ul>
-              </div>
-            </template>
-
           </div>
-        </template>
+        </section>
 
-        <p class="chapter__source">SOURCE&nbsp;<span x-text="chapter.source"></span></p>
+        <!-- Plate II: birth of money -->
+        <section class="plate-section" id="birth-of-money" data-kind="birth" :aria-labelledby="pBirth().id + '-title'">
+          <div class="plate-section__inner">
+            <div class="plate-steps">
+              <p class="plate-kicker" x-text="pBirth().kicker"></p>
+              <h2 class="plate-title" :id="pBirth().id + '-title'" x-text="pBirth().title"></h2>
+              <article class="story-step" data-step-index="0" :class="stepClass('birth', 0)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pBirth().steps[0].tag"></span></p>
+                <p class="story-step__text" x-text="pBirth().steps[0].text"></p>
+              </article>
+              <article class="story-step" data-step-index="1" :class="stepClass('birth', 1)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pBirth().steps[1].tag"></span></p>
+                <p class="story-step__text" x-text="pBirth().steps[1].text"></p>
+              </article>
+              <article class="story-step" data-step-index="2" :class="stepClass('birth', 2)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pBirth().steps[2].tag"></span></p>
+                <p class="story-step__text" x-text="pBirth().steps[2].text"></p>
+              </article>
+                        </div>
+
+            <div class="plate-stage-wrap">
+              <figure class="plate-frame">
+                <div class="plate-frame__top">
+                  <span class="plate-frame__numeral"><span x-text="ui.platePrefix"></span> <span x-text="pBirth().numeral"></span></span>
+                  <span class="plate-frame__label" x-text="pBirth().label"></span>
+                </div>
+                <div class="plate-canvas">
+                  <svg class="plate-svg" viewBox="0 0 760 540" role="img" :aria-label="pBirth().title">
+                    <defs>
+                      <linearGradient id="birth-fill" x1="0" y1="0" x2="1" y2="0">
+                        <stop offset="0%" stop-color="#2f7a6f"/>
+                        <stop offset="100%" stop-color="#1d5c53"/>
+                      </linearGradient>
+                    </defs>
+
+                    <!-- Two balance-sheet cards -->
+                    <rect x="28" y="26" width="342" height="212" rx="6" fill="#fdfaf2" stroke="var(--ink)" stroke-width="1.3"/>
+                    <rect x="28" y="26" width="342" height="6" rx="3" fill="var(--teal)"/>
+                    <text x="46" y="62" class="svg-heading" fill="var(--teal-deep)" x-text="cBirth.assetsHeading"></text>
+                    <text x="46" y="82" class="svg-small" x-text="cBirth.assetsSub"></text>
+
+                    <rect x="390" y="26" width="342" height="212" rx="6" fill="#fdfaf2" stroke="var(--ink)" stroke-width="1.3"/>
+                    <rect x="390" y="26" width="342" height="6" rx="3" fill="var(--brass)"/>
+                    <text x="408" y="62" class="svg-heading" fill="var(--brass-ink)" x-text="cBirth.liabilitiesHeading"></text>
+                    <text x="408" y="82" class="svg-small" x-text="cBirth.liabilitiesSub"></text>
+
+                    <g :style="{ opacity: birthEntryOpacity }">
+                      <rect x="46" y="96" width="306" height="76" rx="5" fill="#eef5f0" stroke="var(--teal)" stroke-width="1.2"/>
+                      <text x="60" y="123" class="svg-body" font-size="16" x-text="cBirth.loanEntryLabel"></text>
+                      <text x="340" y="158" text-anchor="end" class="svg-num" font-size="30" fill="var(--teal-deep)" data-birth-asset x-text="fmtSigned(birthView.loanOnBooks)"></text>
+
+                      <rect x="408" y="96" width="306" height="76" rx="5" fill="#f7efdb" stroke="var(--brass)" stroke-width="1.2"/>
+                      <text x="422" y="123" class="svg-body" font-size="16" x-text="cBirth.depositEntryLabel"></text>
+                      <text x="702" y="158" text-anchor="end" class="svg-num" font-size="30" fill="var(--brass-ink)" data-birth-liab x-text="fmtSigned(birthView.liabilityDelta)"></text>
+                    </g>
+
+                    <line x1="46" y1="188" x2="352" y2="188" stroke="#d0c3a8" stroke-width="0.9"/>
+                    <text x="46" y="218" class="svg-small" x-text="cBirth.netLabel"></text>
+                    <text x="340" y="222" text-anchor="end" class="svg-num" font-size="23" data-birth-net-a x-text="fmtSigned(birthView.assetDelta)"></text>
+
+                    <line x1="408" y1="188" x2="714" y2="188" stroke="#d0c3a8" stroke-width="0.9"/>
+                    <text x="408" y="218" class="svg-small" x-text="cBirth.netLabel"></text>
+                    <text x="702" y="222" text-anchor="end" class="svg-num" font-size="23" data-birth-net-b x-text="fmtSigned(birthView.liabilityDelta)"></text>
+
+                    <!-- Location strip: where the deposit sits -->
+                    <rect x="46" y="256" width="304" height="72" rx="6" fill="#fbf7ee" stroke="var(--rule-strong)" :stroke-width="birthStep === 1 ? 2 : 1" :stroke="birthStep === 1 ? 'var(--teal)' : 'var(--ink)'"/>
+                    <text x="62" y="280" class="svg-small" x-text="cBirth.borrowerLabel"></text>
+                    <text x="62" y="311" class="svg-num" font-size="24" data-birth-borrower x-text="fmtMoney(birthView.borrowerDeposit)"></text>
+
+                    <path d="M360 292 H396 M386 284 L396 292 L386 300" fill="none" stroke="var(--ink)" stroke-width="1.8"/>
+
+                    <rect x="410" y="256" width="304" height="72" rx="6" fill="#fbf7ee" :stroke="birthStep === 2 ? 'var(--teal)' : 'var(--ink)'" :stroke-width="birthStep === 2 ? 2 : 1"/>
+                    <text x="426" y="280" class="svg-small" x-text="cBirth.sellerLabel"></text>
+                    <text x="426" y="311" class="svg-num" font-size="24" data-birth-seller x-text="fmtMoney(birthView.sellerDeposit)"></text>
+
+                    <!-- Money created meter -->
+                    <rect x="28" y="346" width="704" height="96" rx="8" fill="#e9f2ec" stroke="var(--teal)" stroke-width="1.3"/>
+                    <text x="48" y="375" class="svg-heading" font-size="12" fill="var(--teal-deep)" x-text="cBirth.createdLabel"></text>
+                    <rect x="48" y="392" width="480" height="22" rx="11" fill="#cfe2d6"/>
+                    <rect x="48" y="392" :width="birthMeterWidth" height="22" rx="11" fill="url(#birth-fill)" style="transition: width 550ms ease"/>
+                    <text x="712" y="417" text-anchor="end" class="svg-big" font-size="36" fill="var(--teal-deep)" data-birth-created x-text="fmtSigned(birthView.depositMoneyCreated)"></text>
+
+                    <!-- Equal-net balance equation -->
+                    <rect x="28" y="462" width="704" height="62" rx="8" fill="#f5eedd" stroke="var(--rule-strong)"/>
+                    <text x="60" y="503" class="svg-num" font-size="24" fill="var(--teal-deep)" x-text="fmtSigned(birthView.assetDelta)"></text>
+                    <text x="204" y="503" text-anchor="middle" class="svg-big" font-size="26">=</text>
+                    <text x="240" y="503" class="svg-num" font-size="24" fill="var(--brass-ink)" x-text="fmtSigned(birthView.liabilityDelta)"></text>
+                    <text x="712" y="499" text-anchor="end" class="svg-small" x-text="cBirth.loanEntryLabel + ' = ' + cBirth.depositEntryLabel"></text>
+                  </svg>
+                </div>
+                <figcaption class="plate-frame__caption">
+                  <span class="plate-frame__counter" x-text="stepCounter('birth')"></span>
+                  <span class="plate-frame__text" aria-live="polite" x-text="captionOf('birth')"></span>
+                </figcaption>
+              </figure>
+                <div class="plate-under">
+  <div class="plate-controls">
+                    <button type="button" class="plate-btn" data-birth-approve :disabled="birthStep !== 0" @click="setBirthStep(1)" x-text="cBirth.approveLabel"></button>
+                    <button type="button" class="plate-btn plate-btn--primary" data-birth-spend :disabled="birthStep !== 1" @click="setBirthStep(2)" x-text="cBirth.spendLabel"></button>
+                    <button type="button" class="plate-btn plate-btn--quiet" data-birth-reset @click="setBirthStep(0)" x-text="cBirth.resetLabel"></button>
+                    <p class="plate-note" data-birth-note x-text="birthNote"></p>
+                  </div>
+                  <p class="plate-margin-note" x-text="pBirth().marginNote"></p>
+                </div>
+              </div>
+          </div>
+        </section>
+
+        <!-- Plate III: journey and interbank settlement -->
+        <section class="plate-section" id="behind-the-curtain" data-kind="journey" :aria-labelledby="pJourney().id + '-title'">
+          <div class="plate-section__inner">
+            <div class="plate-steps">
+              <p class="plate-kicker" x-text="pJourney().kicker"></p>
+              <h2 class="plate-title" :id="pJourney().id + '-title'" x-text="pJourney().title"></h2>
+              <article class="story-step" data-step-index="0" :class="stepClass('journey', 0)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pJourney().steps[0].tag"></span></p>
+                <p class="story-step__text" x-text="pJourney().steps[0].text"></p>
+              </article>
+              <article class="story-step" data-step-index="1" :class="stepClass('journey', 1)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pJourney().steps[1].tag"></span></p>
+                <p class="story-step__text" x-text="pJourney().steps[1].text"></p>
+              </article>
+              <article class="story-step" data-step-index="2" :class="stepClass('journey', 2)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pJourney().steps[2].tag"></span></p>
+                <p class="story-step__text" x-text="pJourney().steps[2].text"></p>
+              </article>
+                        </div>
+
+            <div class="plate-stage-wrap">
+              <figure class="plate-frame">
+                <div class="plate-frame__top">
+                  <span class="plate-frame__numeral"><span x-text="ui.platePrefix"></span> <span x-text="pJourney().numeral"></span></span>
+                  <span class="plate-frame__label" x-text="pJourney().label"></span>
+                </div>
+                <div class="plate-canvas">
+                  <svg class="plate-svg" viewBox="0 0 760 540" role="img" :aria-label="pJourney().title">
+                    <defs>
+                      <radialGradient id="journey-sun" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#f6df9e" stop-opacity="0.9"/>
+                        <stop offset="100%" stop-color="#f4eee2" stop-opacity="0"/>
+                      </radialGradient>
+                      <linearGradient id="journey-gold" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f0d58f"/>
+                        <stop offset="100%" stop-color="#c59a42"/>
+                      </linearGradient>
+                    </defs>
+                    <circle cx="380" cy="138" r="130" fill="url(#journey-sun)"/>
+                    <!-- Rolling hills -->
+                    <path d="M0 288 Q 160 210 330 268 T 760 246 L 760 540 L 0 540 Z" fill="#ece2cb"/>
+                    <path d="M0 304 Q 170 232 340 286 T 760 270" fill="none" stroke="#cbb997" stroke-width="1"/>
+                    <path d="M0 320 Q 180 252 350 302 T 760 292" fill="none" stroke="#d5c6aa" stroke-width="0.9"/>
+
+                    <!-- System halo -->
+                    <ellipse cx="380" cy="238" rx="344" ry="198" fill="rgba(214, 179, 95, 0.07)" stroke="var(--brass)" stroke-width="2" stroke-dasharray="7 6" :opacity="jSystemRingOpacity" style="transition: opacity 600ms ease"/>
+
+                    <!-- First Bank -->
+                    <g>
+                      <polygon points="44,164 126,106 208,164" fill="#f9f4e7" stroke="var(--ink)" stroke-width="1.4"/>
+                      <circle cx="126" cy="146" r="11" fill="none" stroke="var(--brass)" stroke-width="1.5"/>
+                      <rect x="40" y="164" width="172" height="17" fill="#efe5cd" stroke="var(--ink)" stroke-width="1.3"/>
+                      <text x="126" y="176" text-anchor="middle" class="svg-small" font-size="10" fill="#2c251c" x-text="cJourney.bankALabel"></text>
+                      <rect x="56" y="179" width="13" height="118" fill="#fbf7ee" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="92" y="179" width="13" height="118" fill="#fbf7ee" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="147" y="179" width="13" height="118" fill="#fbf7ee" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="183" y="179" width="13" height="118" fill="#fbf7ee" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="118" y="208" width="16" height="89" fill="#e3d5b8" stroke="var(--ink)" stroke-width="1"/>
+                      <rect x="40" y="297" width="172" height="12" fill="#efe5cd" stroke="var(--ink)" stroke-width="1.2"/>
+                      <rect x="34" y="309" width="184" height="10" fill="#e7dbc0" stroke="var(--ink)" stroke-width="1.1"/>
+                    </g>
+
+                    <!-- Second Bank -->
+                    <g>
+                      <polygon points="552,164 634,106 716,164" fill="#f9f4e7" stroke="var(--ink)" stroke-width="1.4"/>
+                      <circle cx="634" cy="146" r="11" fill="none" stroke="var(--brass)" stroke-width="1.5"/>
+                      <rect x="548" y="164" width="172" height="17" fill="#efe5cd" stroke="var(--ink)" stroke-width="1.3"/>
+                      <text x="634" y="176" text-anchor="middle" class="svg-small" font-size="10" fill="#2c251c" x-text="cJourney.bankBLabel"></text>
+                      <rect x="564" y="179" width="13" height="118" fill="#fbf7ee" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="600" y="179" width="13" height="118" fill="#fbf7ee" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="655" y="179" width="13" height="118" fill="#fbf7ee" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="691" y="179" width="13" height="118" fill="#fbf7ee" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="626" y="208" width="16" height="89" fill="#e3d5b8" stroke="var(--ink)" stroke-width="1"/>
+                      <rect x="548" y="297" width="172" height="12" fill="#efe5cd" stroke="var(--ink)" stroke-width="1.2"/>
+                      <rect x="542" y="309" width="184" height="10" fill="#e7dbc0" stroke="var(--ink)" stroke-width="1.1"/>
+                    </g>
+
+                    <!-- Windmill on the hill -->
+                    <g>
+                      <polygon points="356,310 364,206 396,206 404,310" fill="#fbf6e9" stroke="var(--ink)" stroke-width="1.3"/>
+                      <polygon points="354,206 380,176 406,206" fill="#c98b5f" stroke="var(--ink)" stroke-width="1.3"/>
+                      <rect x="375" y="276" width="10" height="34" rx="4" fill="#7d5b3e" stroke="var(--ink)" stroke-width="1"/>
+                      <rect x="374" y="228" width="12" height="14" fill="#e8d6ad" stroke="var(--ink)" stroke-width="1"/>
+                      <g transform="translate(380 214)">
+                        <g :transform="'rotate(' + windmillAngle.toFixed(1) + ')'">
+                          <rect x="-3.5" y="-54" width="7" height="46" fill="#fdfaf2" stroke="var(--ink)" stroke-width="1.1"/>
+                          <rect x="-3.5" y="8" width="7" height="46" fill="#fdfaf2" stroke="var(--ink)" stroke-width="1.1"/>
+                          <rect x="8" y="-3.5" width="46" height="7" fill="#fdfaf2" stroke="var(--ink)" stroke-width="1.1"/>
+                          <rect x="-54" y="-3.5" width="46" height="7" fill="#fdfaf2" stroke="var(--ink)" stroke-width="1.1"/>
+                        </g>
+                        <circle cx="0" cy="0" r="5.5" fill="var(--brass)" stroke="var(--ink)" stroke-width="1.2"/>
+                      </g>
+                      <text x="380" y="333" text-anchor="middle" class="svg-small" x-text="cJourney.millerLabel"></text>
+                    </g>
+
+                    <!-- Ground & winding road -->
+                    <path d="M0 356 Q 380 392 760 356 L 760 540 L 0 540 Z" fill="#e5d7b7"/>
+                    <path :d="roadPathD" fill="none" stroke="#faf4e4" stroke-width="30" stroke-linecap="round"/>
+                    <path :d="roadPathD" fill="none" stroke="var(--ink)" stroke-width="1" opacity="0.35"/>
+                    <path :d="roadPathD" fill="none" stroke="var(--brass)" stroke-width="2" stroke-dasharray="6 7" opacity="0.75"/>
+
+                    <!-- Settlement coach with gold bars -->
+                    <g :transform="coachTransform" data-coach>
+                      <rect x="-35" y="-72" width="70" height="22" rx="11" fill="#fffaf0" stroke="var(--brass)" stroke-width="1.2"/>
+                      <text x="0" y="-57" text-anchor="middle" class="svg-num" font-size="12" fill="var(--brass-ink)" x-text="fmtSigned(cJourney.principal)"></text>
+                      <path d="M-2 -24 V-46 L18 -39 L-2 -32" fill="var(--oxblood)" stroke="var(--ink)" stroke-width="1"/>
+                      <rect x="-28" y="-24" width="56" height="32" rx="6" fill="url(#journey-gold)" stroke="var(--ink)" stroke-width="1.5"/>
+                      <rect x="-21" y="-18" width="42" height="20" rx="3" fill="#f8e7b8" stroke="var(--ink)" stroke-width="1"/>
+                      <rect x="-17" y="-15" width="11" height="5" fill="var(--brass)" stroke="var(--ink)" stroke-width="0.6"/>
+                      <rect x="-4" y="-15" width="11" height="5" fill="var(--brass)" stroke="var(--ink)" stroke-width="0.6"/>
+                      <rect x="9" y="-15" width="8" height="5" fill="var(--brass)" stroke="var(--ink)" stroke-width="0.6"/>
+                      <g transform="translate(-17 11)">
+                        <circle r="10" fill="#fbf6e8" stroke="var(--ink)" stroke-width="2"/>
+                        <g :transform="'rotate(' + (coachT * 520).toFixed(1) + ')'">
+                          <path d="M-7 0 H7 M0 -7 V7" stroke="var(--ink)" stroke-width="1.1"/>
+                        </g>
+                      </g>
+                      <g transform="translate(17 11)">
+                        <circle r="10" fill="#fbf6e8" stroke="var(--ink)" stroke-width="2"/>
+                        <g :transform="'rotate(' + (coachT * 520).toFixed(1) + ')'">
+                          <path d="M-7 0 H7 M0 -7 V7" stroke="var(--ink)" stroke-width="1.1"/>
+                        </g>
+                      </g>
+                    </g>
+
+                    <!-- Account balance bars -->
+                    <rect x="28" y="434" width="340" height="54" rx="6" fill="#fdf9f0" stroke="var(--rule-strong)"/>
+                    <text x="40" y="454" class="svg-small" x-text="cJourney.bankADepositLabel"></text>
+                    <text x="356" y="456" text-anchor="end" class="svg-num" font-size="19" data-j-banka x-text="fmtMoney(jBankADep)"></text>
+                    <rect x="40" y="466" width="312" height="9" rx="4.5" fill="#eadfc7"/>
+                    <rect x="40" y="466" :width="(jBankADep / cJourney.principal) * 312" height="9" rx="4.5" fill="var(--brass)" style="transition: width 500ms ease"/>
+
+                    <rect x="392" y="434" width="340" height="54" rx="6" fill="#fdf9f0" stroke="var(--rule-strong)"/>
+                    <text x="404" y="454" class="svg-small" x-text="cJourney.bankBDepositLabel"></text>
+                    <text x="720" y="456" text-anchor="end" class="svg-num" font-size="19" data-j-bankb x-text="fmtMoney(jBankBDep)"></text>
+                    <rect x="404" y="466" width="312" height="9" rx="4.5" fill="#eadfc7"/>
+                    <rect x="404" y="466" :width="(jBankBDep / cJourney.principal) * 312" height="9" rx="4.5" fill="var(--teal)" style="transition: width 500ms ease"/>
+
+                    <rect x="28" y="496" width="704" height="36" rx="6" fill="#e9f2ec" stroke="var(--teal)"/>
+                    <text x="44" y="519" class="svg-heading" font-size="11" fill="var(--teal-deep)" x-text="cJourney.totalLabel"></text>
+                    <text x="716" y="521" text-anchor="end" class="svg-num" font-size="22" fill="var(--teal-deep)" data-j-total x-text="fmtSigned(jTotalCreated)"></text>
+                  </svg>
+                </div>
+                <figcaption class="plate-frame__caption">
+                  <span class="plate-frame__counter" x-text="stepCounter('journey')"></span>
+                  <span class="plate-frame__text" aria-live="polite" x-text="captionOf('journey')"></span>
+                </figcaption>
+              </figure>
+                <div class="plate-under">
+  <div class="plate-controls">
+                    <button type="button" class="plate-btn plate-btn--primary" data-journey-btn @click="advanceJourney()" x-text="journeyBtnLabel"></button>
+                    <p class="plate-note" x-text="cJourney.noteHint"></p>
+                  </div>
+                  <p class="plate-margin-note" x-text="pJourney().marginNote"></p>
+                </div>
+              </div>
+          </div>
+        </section>
+
+        <!-- Plate IV: the erasure -->
+        <section class="plate-section" id="the-delete-key" data-kind="erasure" :aria-labelledby="pErase().id + '-title'">
+          <div class="plate-section__inner">
+            <div class="plate-steps">
+              <p class="plate-kicker" x-text="pErase().kicker"></p>
+              <h2 class="plate-title" :id="pErase().id + '-title'" x-text="pErase().title"></h2>
+              <article class="story-step" data-step-index="0" :class="stepClass('erasure', 0)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pErase().steps[0].tag"></span></p>
+                <p class="story-step__text" x-text="pErase().steps[0].text"></p>
+              </article>
+              <article class="story-step" data-step-index="1" :class="stepClass('erasure', 1)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pErase().steps[1].tag"></span></p>
+                <p class="story-step__text" x-text="pErase().steps[1].text"></p>
+              </article>
+              <article class="story-step" data-step-index="2" :class="stepClass('erasure', 2)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pErase().steps[2].tag"></span></p>
+                <p class="story-step__text" x-text="pErase().steps[2].text"></p>
+              </article>
+                        </div>
+
+            <div class="plate-stage-wrap">
+              <figure class="plate-frame">
+                <div class="plate-frame__top">
+                  <span class="plate-frame__numeral"><span x-text="ui.platePrefix"></span> <span x-text="pErase().numeral"></span></span>
+                  <span class="plate-frame__label" x-text="pErase().label"></span>
+                </div>
+                <div class="plate-canvas">
+                  <svg class="plate-svg" viewBox="0 0 760 540" role="img" :aria-label="pErase().title">
+                    <defs>
+                      <linearGradient id="erase-key-brass" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f0d58f"/>
+                        <stop offset="100%" stop-color="#c59a42"/>
+                      </linearGradient>
+                    </defs>
+
+                    <!-- Lock escutcheon and turning key -->
+                    <circle cx="640" cy="86" r="19" fill="#efe4c7" stroke="var(--brass)" stroke-width="1.8"/>
+                    <g transform="translate(640 86)">
+                      <g :transform="'rotate(' + keyAngleCur.toFixed(2) + ') scale(0.5)'">
+                        <rect x="-112" y="-4.5" width="108" height="9" rx="4.5" fill="url(#erase-key-brass)" stroke="var(--ink)" stroke-width="1.3"/>
+                        <circle cx="-128" cy="0" r="23" fill="none" stroke="url(#erase-key-brass)" stroke-width="8"/>
+                        <circle cx="-128" cy="0" r="23" fill="none" stroke="var(--ink)" stroke-width="1.2"/>
+                        <circle cx="-128" cy="0" r="18" fill="none" stroke="var(--ink)" stroke-width="1.1"/>
+                        <rect x="-94" y="4" width="9" height="14" rx="1.5" fill="url(#erase-key-brass)" stroke="var(--ink)" stroke-width="1.2"/>
+                        <rect x="-76" y="4" width="9" height="18" rx="1.5" fill="url(#erase-key-brass)" stroke="var(--ink)" stroke-width="1.2"/>
+                      </g>
+                    </g>
+                    <text x="42" y="58" class="svg-heading" font-size="13" fill="var(--brass-ink)" x-text="pErase().label"></text>
+                    <text x="42" y="80" class="svg-note" font-size="14" x-text="cErase.keyNote"></text>
+
+                    <!-- Ledger sheet -->
+                    <rect x="30" y="104" width="700" height="228" rx="6" fill="#fdfaf2" stroke="var(--ink)" stroke-width="1.3"/>
+                    <text x="712" y="128" text-anchor="end" class="svg-small" x-text="cBirth.netLabel"></text>
+                    <line x1="598" y1="112" x2="598" y2="328" stroke="#d6c9ae" stroke-width="1"/>
+
+                    <!-- Row A: loan asset -->
+                    <text x="50" y="168" class="svg-body" font-size="18" x-text="cErase.loanEntryLabel"></text>
+                    <g :opacity="eraseView.principalDeleted ? 0.4 : 1" style="transition: opacity 500ms">
+                      <text x="576" y="172" text-anchor="end" class="svg-num" font-size="24" data-erase-amt-a x-text="fmtSigned(cErase.principal)"></text>
+                    </g>
+                    <g transform="translate(490 164)">
+                      <g :transform="'scale(' + strikeScaleCur.toFixed(3) + ' 1)'">
+                        <path d="M0 0 L88 0" stroke="var(--oxblood)" stroke-width="3.4" stroke-linecap="round"/>
+                      </g>
+                    </g>
+                    <text x="712" y="172" text-anchor="end" class="svg-num" font-size="24" :fill="eraseView.principalDeleted ? 'var(--oxblood)' : 'var(--ink)'" data-erase-net-a x-text="fmtSigned(eraseView.assetDelta)"></text>
+                    <line x1="48" y1="198" x2="712" y2="198" stroke="#d8ccb4" stroke-width="0.9"/>
+
+                    <!-- Row B: public deposit -->
+                    <text x="50" y="238" class="svg-body" font-size="18" x-text="cErase.depositEntryLabel"></text>
+                    <g :opacity="eraseView.principalDeleted ? 0.4 : 1" style="transition: opacity 500ms">
+                      <text x="576" y="242" text-anchor="end" class="svg-num" font-size="24" data-erase-amt-b x-text="fmtSigned(cErase.principal)"></text>
+                    </g>
+                    <g transform="translate(490 234)">
+                      <g :transform="'scale(' + strikeScaleCur.toFixed(3) + ' 1)'">
+                        <path d="M0 0 L88 0" stroke="var(--oxblood)" stroke-width="3.4" stroke-linecap="round"/>
+                      </g>
+                    </g>
+                    <text x="712" y="242" text-anchor="end" class="svg-num" font-size="24" :fill="eraseView.principalDeleted ? 'var(--oxblood)' : 'var(--ink)'" data-erase-net-b x-text="fmtSigned(eraseView.liabilityDelta)"></text>
+                    <line x1="48" y1="268" x2="712" y2="268" stroke="#d8ccb4" stroke-width="0.9"/>
+                    <text x="50" y="302" class="svg-note" x-text="eraseView.principalDeleted ? cErase.principalCaption : cErase.loanEntryLabel" :opacity="eraseView.principalDeleted ? 1 : 0" style="transition: opacity 500ms"></text>
+
+                    <!-- DELETED wax stamp -->
+                    <g transform="translate(356 204)" :opacity="eraseStampOpacity" style="transition: opacity 320ms ease" data-erase-stamp>
+                      <g :transform="'rotate(-12) scale(' + stampScaleCur.toFixed(3) + ')'">
+                        <rect x="-104" y="-30" width="208" height="60" rx="8" fill="rgba(244, 238, 226, 0.86)" stroke="var(--oxblood)" stroke-width="4"/>
+                        <rect x="-96" y="-22" width="192" height="44" rx="5" fill="none" stroke="var(--oxblood)" stroke-width="1.4"/>
+                        <text x="0" y="11" text-anchor="middle" class="svg-big" font-size="34" letter-spacing="4" fill="var(--oxblood)" x-text="cErase.deletedStamp"></text>
+                      </g>
+                    </g>
+
+                    <!-- Money meter and interest box -->
+                    <rect x="30" y="348" width="700" height="80" rx="8" :fill="eraseView.principalDeleted ? '#f7e9e4' : '#e9f2ec'" :stroke="eraseView.principalDeleted ? 'var(--oxblood)' : 'var(--teal)'" stroke-width="1.3" style="transition: fill 450ms"/>
+                    <text x="50" y="375" class="svg-heading" font-size="11" :fill="eraseView.principalDeleted ? 'var(--oxblood)' : 'var(--teal-deep)'" x-text="cBirth.createdLabel"></text>
+                    <rect x="50" y="388" width="480" height="20" rx="10" fill="#e5dccb"/>
+                    <rect x="50" y="388" :width="eraseMeterWidth" height="20" rx="10" :fill="eraseView.principalDeleted ? 'var(--oxblood)' : 'var(--teal)'" style="transition: width 550ms ease"/>
+                    <text x="712" y="407" text-anchor="end" class="svg-big" font-size="34" :fill="eraseView.principalDeleted ? 'var(--oxblood)' : 'var(--teal-deep)'" data-erase-created x-text="fmtSigned(eraseView.depositMoneyCreated)"></text>
+
+                    <rect x="30" y="440" width="700" height="82" rx="8" fill="#f7efdb" stroke="var(--brass)" stroke-width="1.2" :opacity="eraseInterestOpacity" style="transition: opacity 500ms"/>
+                    <text x="50" y="473" class="svg-heading" font-size="12" fill="var(--brass-ink)" x-text="cErase.interestBoxLabel"></text>
+                    <text x="50" y="502" class="svg-note" font-size="13" fill="var(--ink-soft)" x-text="cErase.interestSub"></text>
+                    <text x="712" y="494" text-anchor="end" class="svg-big" font-size="36" fill="var(--brass-ink)" data-erase-interest x-text="fmtSigned(eraseView.interestIncome)"></text>
+                  </svg>
+                </div>
+                <figcaption class="plate-frame__caption">
+                  <span class="plate-frame__counter" x-text="stepCounter('erasure')"></span>
+                  <span class="plate-frame__text" aria-live="polite" x-text="captionOf('erasure')"></span>
+                </figcaption>
+              </figure>
+                <div class="plate-under">
+  <div class="plate-controls">
+                    <button type="button" class="plate-btn plate-btn--primary" data-erase-primary @click="eraseAdvance()" x-text="erasePrimaryLabel"></button>
+                    <button type="button" class="plate-btn plate-btn--quiet" data-erase-reset @click="setEraseStep(0)" x-text="cBirth.resetLabel"></button>
+                    <p class="plate-note" data-erase-note x-text="eraseNote"></p>
+                  </div>
+                  <p class="plate-margin-note" x-text="pErase().marginNote"></p>
+                </div>
+              </div>
+          </div>
+        </section>
+
+        <!-- Plate V: river of credit -->
+        <section class="plate-section" id="the-river-of-credit" data-kind="river" :aria-labelledby="pRiver().id + '-title'">
+          <div class="plate-section__inner">
+            <div class="plate-steps">
+              <p class="plate-kicker" x-text="pRiver().kicker"></p>
+              <h2 class="plate-title" :id="pRiver().id + '-title'" x-text="pRiver().title"></h2>
+              <article class="story-step" data-step-index="0" :class="stepClass('river', 0)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pRiver().steps[0].tag"></span></p>
+                <p class="story-step__text" x-text="pRiver().steps[0].text"></p>
+              </article>
+              <article class="story-step" data-step-index="1" :class="stepClass('river', 1)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pRiver().steps[1].tag"></span></p>
+                <p class="story-step__text" x-text="pRiver().steps[1].text"></p>
+              </article>
+              <article class="story-step" data-step-index="2" :class="stepClass('river', 2)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pRiver().steps[2].tag"></span></p>
+                <p class="story-step__text" x-text="pRiver().steps[2].text"></p>
+              </article>
+                        </div>
+
+            <div class="plate-stage-wrap">
+              <figure class="plate-frame">
+                <div class="plate-frame__top">
+                  <span class="plate-frame__numeral"><span x-text="ui.platePrefix"></span> <span x-text="pRiver().numeral"></span></span>
+                  <span class="plate-frame__label" x-text="pRiver().label"></span>
+                </div>
+                <div class="plate-canvas">
+                  <svg class="plate-svg plate-svg--river" viewBox="0 0 760 540" role="img" :aria-label="pRiver().title">
+                    <defs>
+                      <linearGradient id="river-gold" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f2d58e"/>
+                        <stop offset="100%" stop-color="#dba94b"/>
+                      </linearGradient>
+                      <linearGradient id="river-teal" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#6db3a7"/>
+                        <stop offset="100%" stop-color="#3d8b7f"/>
+                      </linearGradient>
+                    </defs>
+
+                    <!-- House price path in sky -->
+                    <text x="36" y="30" class="svg-small" fill="var(--oxblood)" :opacity="riverOverlayVisible ? 1 : 0.45" x-text="cRiver.pricesLabel"></text>
+                    <g :style="{ opacity: riverOverlayVisible ? 1 : 0 }" style="transition: opacity 450ms ease" data-river-price-overlay>
+                      <path d="M110 96 H650" stroke="#cbbda0" stroke-width="0.9" stroke-dasharray="3 5"/>
+                      <path :d="pricePathD" fill="none" stroke="var(--oxblood)" stroke-width="2.4" stroke-dasharray="6 4"/>
+                      <circle cx="650" :cy="priceDotY" r="5.5" fill="var(--oxblood)" stroke="#fff" stroke-width="1.5"/>
+                      <text x="660" :y="priceDotY + 5" class="svg-num" font-size="16" fill="var(--oxblood)" data-river-price-label x-text="Math.round(riverValues.p)"></text>
+                    </g>
+                    <text x="36" y="56" class="svg-mono" font-size="10" x-text="cRiver.indexBaseLabel"></text>
+
+                    <!-- Cartographic contour hints -->
+                    <path d="M20 232 C 190 206 410 246 740 218" fill="none" stroke="#d6c8ab" stroke-width="0.8" stroke-dasharray="2 6"/>
+                    <path d="M20 404 C 220 386 480 420 740 396" fill="none" stroke="#d6c8ab" stroke-width="0.8" stroke-dasharray="2 6"/>
+
+                    <!-- Shared spring of bank credit -->
+                    <ellipse cx="62" cy="251" rx="28" ry="44" fill="#e7dcc0" stroke="var(--brass)" stroke-width="1.3"/>
+                    <ellipse cx="62" cy="251" rx="16" ry="32" fill="#f8f1dc"/>
+                    <text x="18" y="312" class="svg-small" x-text="cRiver.sourceLabel"></text>
+
+                    <!-- Two river channels -->
+                    <path :d="mRibbonD" fill="url(#river-gold)" stroke="#8a6218" stroke-width="1.4" data-river-mortgage/>
+                    <path :d="mCenterD" fill="none" stroke="#fff8e6" stroke-width="2" stroke-dasharray="14 38" :stroke-dashoffset="mOffset" opacity="0.65"/>
+                    <path :d="mCenterD" fill="none" stroke="#fff8e6" stroke-width="1.6" stroke-dasharray="14 38" :stroke-dashoffset="mOffset2" opacity="0.4"/>
+
+                    <path :d="bRibbonD" fill="url(#river-teal)" stroke="#16524b" stroke-width="1.4" data-river-business/>
+                    <path :d="bCenterD" fill="none" stroke="#f4fffc" stroke-width="2" stroke-dasharray="14 38" :stroke-dashoffset="bOffset" opacity="0.7"/>
+                    <path :d="bCenterD" fill="none" stroke="#f4fffc" stroke-width="1.6" stroke-dasharray="14 38" :stroke-dashoffset="bOffset2" opacity="0.4"/>
+
+                    <!-- River name plaques -->
+                    <rect x="330" :y="mCenterY(412) - 15" width="164" height="30" rx="15" fill="rgba(255, 251, 241, 0.9)" stroke="#8a6218" stroke-width="0.9"/>
+                    <text x="412" :y="mCenterY(412) + 5" text-anchor="middle" class="svg-small" fill="#5f420e" x-text="cRiver.mortgageLabel"></text>
+
+                    <rect x="330" :y="bCenterY(412) - 15" width="164" height="30" rx="15" fill="rgba(255, 253, 249, 0.9)" stroke="#16524b" stroke-width="0.9"/>
+                    <text x="412" :y="bCenterY(412) + 5" text-anchor="middle" class="svg-small" fill="#123f39" x-text="cRiver.businessLabel"></text>
+
+                    <!-- Year ruler -->
+                    <line x1="120" y1="466" x2="640" y2="466" stroke="var(--ink)" stroke-width="1.4"/>
+                    <path :d="riverYearTicks" stroke="var(--ink)" stroke-width="1" fill="none"/>
+                    <text x="120" y="504" text-anchor="middle" class="svg-small" x-text="cRiver.preset1997Label"></text>
+                    <text x="380" y="504" text-anchor="middle" class="svg-small" x-text="cRiver.preset2004Label"></text>
+                    <text x="640" y="504" text-anchor="middle" class="svg-small" x-text="cRiver.preset2011Label"></text>
+
+                    <g :transform="'translate(' + riverCursorX.toFixed(1) + ' 466)'">
+                      <polygon points="0,-14 10,-2 0,10 -10,-2" fill="var(--oxblood)" stroke="#fffaf0" stroke-width="1.5"/>
+                    </g>
+                    <text x="36" y="528" class="svg-small" x-text="cRiver.yearLabel"></text>
+                    <text x="716" y="528" text-anchor="end" class="svg-num" font-size="20" fill="var(--oxblood)" data-river-year-out x-text="riverYear"></text>
+                  </svg>
+                </div>
+                <figcaption class="plate-frame__caption">
+                  <span class="plate-frame__counter" x-text="stepCounter('river')"></span>
+                  <span class="plate-frame__text" aria-live="polite" x-text="captionOf('river')"></span>
+                </figcaption>
+              </figure>
+                <div class="plate-under">
+  <div class="river-kpis">
+                    <div class="river-kpi river-kpi--brass">
+                      <span class="river-kpi__label" x-text="cRiver.mortgageLabel"></span>
+                      <strong class="river-kpi__val" data-river-kpi="mortgage" x-text="Math.round(riverValues.m)"></strong>
+                      <span class="river-kpi__delta" x-text="'+' + (Math.round(riverValues.m) - 100)"></span>
+                    </div>
+                    <div class="river-kpi river-kpi--teal">
+                      <span class="river-kpi__label" x-text="cRiver.businessLabel"></span>
+                      <strong class="river-kpi__val" data-river-kpi="business" x-text="Math.round(riverValues.b)"></strong>
+                      <span class="river-kpi__delta" x-text="'+' + (Math.round(riverValues.b) - 100)"></span>
+                    </div>
+                  </div>
+
+                  <div class="plate-controls plate-controls--stacked">
+                    <label class="river-slider-label" for="river-year-range">
+                      <span x-text="cRiver.yearLabel"></span>
+                      <strong x-text="riverYear"></strong>
+                    </label>
+                    <input id="river-year-range" type="range" class="story-range" min="1997" max="2011" step="1" :value="riverYear" @input="setRiverYear($event.target.value)">
+                    <div class="river-preset-row">
+                      <button type="button" class="plate-btn plate-btn--small" data-river-preset="1997" :aria-pressed="riverYear === 1997 ? 'true' : 'false'" @click="setRiverPreset(1997)" x-text="cRiver.preset1997Label"></button>
+                      <button type="button" class="plate-btn plate-btn--small" data-river-preset="2004" :aria-pressed="riverYear === 2004 ? 'true' : 'false'" @click="setRiverPreset(2004)" x-text="cRiver.preset2004Label"></button>
+                      <button type="button" class="plate-btn plate-btn--small" data-river-preset="2011" :aria-pressed="riverYear === 2011 ? 'true' : 'false'" @click="setRiverPreset(2011)" x-text="cRiver.preset2011Label"></button>
+                      <button type="button" class="plate-btn plate-btn--quiet plate-btn--small" data-river-overlay :aria-pressed="riverOverlayVisible ? 'true' : 'false'" @click="toggleRiverOverlay()" x-text="cRiver.toggleOverlayLabel"></button>
+                    </div>
+                  </div>
+                  <p class="plate-margin-note" x-text="pRiver().marginNote"></p>
+                </div>
+              </div>
+          </div>
+        </section>
+
+        <!-- Plate VI: destinations -->
+        <section class="plate-section" id="two-destinations" data-kind="destinations" :aria-labelledby="pDest().id + '-title'">
+          <div class="plate-section__inner">
+            <div class="plate-steps">
+              <p class="plate-kicker" x-text="pDest().kicker"></p>
+              <h2 class="plate-title" :id="pDest().id + '-title'" x-text="pDest().title"></h2>
+              <article class="story-step" data-step-index="0" :class="stepClass('destinations', 0)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pDest().steps[0].tag"></span></p>
+                <p class="story-step__text" x-text="pDest().steps[0].text"></p>
+              </article>
+              <article class="story-step" data-step-index="1" :class="stepClass('destinations', 1)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pDest().steps[1].tag"></span></p>
+                <p class="story-step__text" x-text="pDest().steps[1].text"></p>
+              </article>
+              <article class="story-step" data-step-index="2" :class="stepClass('destinations', 2)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pDest().steps[2].tag"></span></p>
+                <p class="story-step__text" x-text="pDest().steps[2].text"></p>
+              </article>
+                        </div>
+
+            <div class="plate-stage-wrap">
+              <figure class="plate-frame">
+                <div class="plate-frame__top">
+                  <span class="plate-frame__numeral"><span x-text="ui.platePrefix"></span> <span x-text="pDest().numeral"></span></span>
+                  <span class="plate-frame__label" x-text="pDest().label"></span>
+                </div>
+                <div class="plate-canvas">
+                  <svg class="plate-svg" viewBox="0 0 760 540" role="img" :aria-label="pDest().title">
+                    <defs>
+                      <linearGradient id="dest-brass" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stop-color="#f0d38b"/>
+                        <stop offset="50%" stop-color="#d2a84f"/>
+                        <stop offset="100%" stop-color="#b28733"/>
+                      </linearGradient>
+                      <radialGradient id="dest-glow-brass" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#eab84f" stop-opacity="0.55"/>
+                        <stop offset="100%" stop-color="#eab84f" stop-opacity="0"/>
+                      </radialGradient>
+                      <radialGradient id="dest-glow-teal" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#3d9c8e" stop-opacity="0.5"/>
+                        <stop offset="100%" stop-color="#3d9c8e" stop-opacity="0"/>
+                      </radialGradient>
+                    </defs>
+
+                    <!-- Stationary plaques -->
+                    <rect x="24" y="24" width="176" height="38" rx="19" fill="#f7efdb" stroke="var(--brass)" stroke-width="1.2"/>
+                    <text x="112" y="49" text-anchor="middle" class="svg-small" fill="var(--brass-ink)" x-text="cDest.housingLabel"></text>
+                    <rect x="560" y="24" width="176" height="38" rx="19" fill="#e8f2ee" stroke="var(--teal)" stroke-width="1.2"/>
+                    <text x="648" y="49" text-anchor="middle" class="svg-small" fill="var(--teal-deep)" x-text="cDest.businessLabel"></text>
+
+                    <!-- Scale pillar and plinth -->
+                    <ellipse cx="380" cy="516" rx="168" ry="10" fill="#dccba9" opacity="0.6"/>
+                    <path d="M370 462 L375 188 L385 188 L390 462 Z" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.4"/>
+                    <path d="M380 206 V452" stroke="#8a6420" stroke-width="1" opacity="0.55"/>
+                    <rect x="344" y="448" width="72" height="16" rx="3" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.3"/>
+                    <rect x="320" y="464" width="120" height="15" rx="3" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.3"/>
+                    <rect x="298" y="479" width="164" height="16" rx="3" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.3"/>
+                    <polygon points="380,124 392,152 380,166 368,152" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.3"/>
+
+                    <!-- Beam -->
+                    <g :transform="beamTransform">
+                      <rect x="170" y="172" width="420" height="16" rx="8" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.4"/>
+                      <line x1="184" y1="180" x2="576" y2="180" stroke="#8a6420" stroke-width="1" opacity="0.5"/>
+                      <circle cx="172" cy="180" r="9" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.3"/>
+                      <circle cx="588" cy="180" r="9" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.3"/>
+                    </g>
+                    <circle cx="380" cy="180" r="12" fill="url(#dest-brass)" stroke="var(--ink)" stroke-width="1.5"/>
+                    <circle cx="380" cy="180" r="4" fill="var(--ink)"/>
+
+                    <!-- Left pan: existing house -->
+                    <g :transform="leftPanTransform" data-scale-pan="house">
+                      <circle cx="0" cy="50" r="74" fill="url(#dest-glow-brass)" :opacity="houseGlowOpacity"/>
+                      <path d="M0 0 L-58 92 M0 0 L58 92" stroke="var(--ink)" stroke-width="1.4" opacity="0.7"/>
+                      <rect x="-28" y="52" width="56" height="40" fill="#fbf6ea" stroke="var(--ink)" stroke-width="1.4"/>
+                      <path d="M-28 62 H28 M-28 72 H28 M-28 82 H28" stroke="#cdbda0" stroke-width="0.8"/>
+                      <polygon points="-36,52 0,22 36,52" fill="#c98555" stroke="var(--ink)" stroke-width="1.4"/>
+                      <rect x="15" y="28" width="9" height="14" fill="#a86444" stroke="var(--ink)" stroke-width="1"/>
+                      <rect x="-8" y="70" width="15" height="22" fill="#7d5637" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="-22" y="60" width="10" height="10" fill="#dcebe7" stroke="var(--ink)" stroke-width="1"/>
+                      <rect x="13" y="60" width="10" height="10" fill="#dcebe7" stroke="var(--ink)" stroke-width="1"/>
+                      <ellipse cx="0" cy="93" rx="64" ry="6" fill="#e5ca8d" stroke="var(--ink)" stroke-width="1.3"/>
+                      <g transform="translate(0 124)">
+                        <rect x="-58" y="-16" width="116" height="32" rx="16" fill="#fffbf2" stroke="var(--brass)" stroke-width="1.3"/>
+                        <text x="0" y="6" text-anchor="middle" class="svg-num" font-size="16" data-dest-house-amt x-text="fmtMoney(destView.houseAmount)"></text>
+                      </g>
+                    </g>
+
+                    <!-- Right pan: small business bakery -->
+                    <g :transform="rightPanTransform" data-scale-pan="business">
+                      <circle cx="0" cy="50" r="74" fill="url(#dest-glow-teal)" :opacity="businessGlowOpacity"/>
+                      <path d="M0 0 L-58 92 M0 0 L58 92" stroke="var(--ink)" stroke-width="1.4" opacity="0.7"/>
+                      <g class="smoke" fill="#d9d0be" opacity="0.8">
+                        <circle class="smoke-puff smoke-puff--1" cx="26" cy="18" r="6"/>
+                        <circle class="smoke-puff smoke-puff--2" cx="28" cy="14" r="8"/>
+                        <circle class="smoke-puff smoke-puff--3" cx="25" cy="12" r="5"/>
+                      </g>
+                      <rect x="20" y="24" width="12" height="30" fill="#b5704e" stroke="var(--ink)" stroke-width="1.2"/>
+                      <rect x="-32" y="56" width="64" height="36" fill="#f8ebd5" stroke="var(--ink)" stroke-width="1.4"/>
+                      <polygon points="-38,56 0,32 38,56" fill="#c98555" stroke="var(--ink)" stroke-width="1.4"/>
+                      <rect x="-32" y="64" width="64" height="8" fill="#2d7f73" stroke="var(--ink)" stroke-width="1"/>
+                      <path d="M-20 64 V72 M-8 64 V72 M4 64 V72 M16 64 V72" stroke="#fdf8ee" stroke-width="3"/>
+                      <rect x="-25" y="76" width="20" height="16" rx="3" fill="#f1c868" stroke="var(--ink)" stroke-width="1.1"/>
+                      <rect x="8" y="74" width="14" height="18" fill="#6e4b32" stroke="var(--ink)" stroke-width="1.1"/>
+                      <ellipse cx="0" cy="93" rx="64" ry="6" fill="#b7d9d2" stroke="var(--ink)" stroke-width="1.3"/>
+                      <g transform="translate(0 124)">
+                        <rect x="-58" y="-16" width="116" height="32" rx="16" fill="#f4fcf9" stroke="var(--teal)" stroke-width="1.3"/>
+                        <text x="0" y="6" text-anchor="middle" class="svg-num" font-size="16" data-dest-biz-amt x-text="fmtMoney(destView.businessAmount)"></text>
+                      </g>
+                    </g>
+                  </svg>
+                </div>
+                <figcaption class="plate-frame__caption">
+                  <span class="plate-frame__counter" x-text="stepCounter('destinations')"></span>
+                  <span class="plate-frame__text" aria-live="polite" x-text="captionOf('destinations')"></span>
+                </figcaption>
+              </figure>
+                <div class="plate-under">
+  <div class="dest-cards">
+                    <div class="dest-card dest-card--house">
+                      <span class="dest-card__title" x-text="cDest.housingLabel"></span>
+                      <strong class="dest-card__amt" x-text="fmtMoney(destView.houseAmount)"></strong>
+                      <p class="dest-card__metric"><span x-text="cDest.pressureLabel"></span><b data-dest-pressure x-text="destPressureText"></b></p>
+                    </div>
+                    <div class="dest-card dest-card--biz">
+                      <span class="dest-card__title" x-text="cDest.businessLabel"></span>
+                      <strong class="dest-card__amt" x-text="fmtMoney(destView.businessAmount)"></strong>
+                      <p class="dest-card__metric"><span x-text="cDest.jobsLabel"></span><b data-dest-jobs x-text="destJobsText"></b></p>
+                    </div>
+                  </div>
+
+                  <div class="plate-controls plate-controls--stacked">
+                    <label class="river-slider-label" for="dest-share-range">
+                      <span x-text="cDest.sliderLabel"></span>
+                      <strong x-text="destShare + '%'"></strong>
+                    </label>
+                    <input id="dest-share-range" type="range" class="story-range story-range--teal" min="0" max="100" step="5" :value="destShare" @input="setDestShare($event.target.value)">
+                    <div class="river-preset-row">
+                      <button type="button" class="plate-btn plate-btn--small" data-dest-preset="0" :aria-pressed="destShare === 0 ? 'true' : 'false'" @click="setDestPreset(0)" x-text="cDest.housePresetLabel"></button>
+                      <button type="button" class="plate-btn plate-btn--small" data-dest-preset="50" :aria-pressed="destShare === 50 ? 'true' : 'false'" @click="setDestPreset(50)" x-text="cDest.splitPresetLabel"></button>
+                      <button type="button" class="plate-btn plate-btn--small" data-dest-preset="100" :aria-pressed="destShare === 100 ? 'true' : 'false'" @click="setDestPreset(100)" x-text="cDest.businessPresetLabel"></button>
+                    </div>
+                  </div>
+                  <p class="plate-margin-note" x-text="pDest().marginNote"></p>
+                </div>
+              </div>
+          </div>
+        </section>
+
+        <!-- Plate VII: stored time -->
+        <section class="plate-section" id="stored-time" data-kind="time" :aria-labelledby="pTime().id + '-title'">
+          <div class="plate-section__inner">
+            <div class="plate-steps">
+              <p class="plate-kicker" x-text="pTime().kicker"></p>
+              <h2 class="plate-title" :id="pTime().id + '-title'" x-text="pTime().title"></h2>
+              <article class="story-step" data-step-index="0" :class="stepClass('time', 0)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pTime().steps[0].tag"></span></p>
+                <p class="story-step__text" x-text="pTime().steps[0].text"></p>
+              </article>
+              <article class="story-step" data-step-index="1" :class="stepClass('time', 1)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pTime().steps[1].tag"></span></p>
+                <p class="story-step__text" x-text="pTime().steps[1].text"></p>
+              </article>
+              <article class="story-step" data-step-index="2" :class="stepClass('time', 2)">
+                <p class="story-step__tag"><span class="step-diamond" aria-hidden="true"></span><span x-text="pTime().steps[2].tag"></span></p>
+                <p class="story-step__text" x-text="pTime().steps[2].text"></p>
+              </article>
+                        </div>
+
+            <div class="plate-stage-wrap">
+              <figure class="plate-frame">
+                <div class="plate-frame__top">
+                  <span class="plate-frame__numeral"><span x-text="ui.platePrefix"></span> <span x-text="pTime().numeral"></span></span>
+                  <span class="plate-frame__label" x-text="pTime().label"></span>
+                </div>
+                <div class="plate-canvas">
+                  <svg class="plate-svg" viewBox="0 0 760 540" role="img" :aria-label="pTime().title">
+                    <defs>
+                      <radialGradient id="time-halo" cx="50%" cy="50%" r="50%">
+                        <stop offset="0%" stop-color="#f3dfab" stop-opacity="0.65"/>
+                        <stop offset="100%" stop-color="#f4eee2" stop-opacity="0"/>
+                      </radialGradient>
+                      <clipPath id="time-top-clip"><path d="M336 192 H424 L384 264 Q380 268 376 264 Z"/></clipPath>
+                      <clipPath id="time-bot-clip"><path d="M376 272 Q380 268 384 272 L424 344 H336 Z"/></clipPath>
+                    </defs>
+
+                    <circle cx="380" cy="268" r="248" fill="url(#time-halo)"/>
+                    <circle cx="380" cy="268" r="232" fill="none" stroke="var(--brass)" stroke-width="1" opacity="0.5"/>
+                    <path d="M96 66 L664 66 L380 500 Z" fill="none" stroke="var(--brass)" stroke-width="1.3" stroke-dasharray="4 7" :opacity="timeTriadOpacity * 0.65" style="transition: opacity 650ms ease"/>
+
+                    <!-- Outer gear ring -->
+                    <g :transform="'rotate(' + outerGearRot.toFixed(2) + ' 380 268)'">
+                      <path :d="outerGearD" fill="#efe4c8" fill-rule="evenodd" stroke="var(--brass)" stroke-width="1.1" opacity="0.8"/>
+                    </g>
+                    <g :transform="'rotate(' + innerGearRot.toFixed(2) + ' 380 268)'">
+                      <path :d="innerGearD" fill="#e5d5af" fill-rule="evenodd" stroke="var(--ink)" stroke-width="0.9" opacity="0.65"/>
+                    </g>
+
+                    <!-- Roman numerals around dial -->
+                    <circle cx="380" cy="268" r="174" fill="none" stroke="var(--brass)" stroke-width="0.8" opacity="0.6"/>
+                    <text :x="romanX(0, 156)" :y="romanY(0, 156) + 5" text-anchor="middle" class="svg-small">XII</text>
+                    <text :x="romanX(30, 156)" :y="romanY(30, 156) + 5" text-anchor="middle" class="svg-small">I</text>
+                    <text :x="romanX(60, 156)" :y="romanY(60, 156) + 5" text-anchor="middle" class="svg-small">II</text>
+                    <text :x="romanX(90, 156)" :y="romanY(90, 156) + 5" text-anchor="middle" class="svg-small">III</text>
+                    <text :x="romanX(120, 156)" :y="romanY(120, 156) + 5" text-anchor="middle" class="svg-small">IV</text>
+                    <text :x="romanX(150, 156)" :y="romanY(150, 156) + 5" text-anchor="middle" class="svg-small">V</text>
+                    <text :x="romanX(180, 156)" :y="romanY(180, 156) + 5" text-anchor="middle" class="svg-small">VI</text>
+                    <text :x="romanX(210, 156)" :y="romanY(210, 156) + 5" text-anchor="middle" class="svg-small">VII</text>
+                    <text :x="romanX(240, 156)" :y="romanY(240, 156) + 5" text-anchor="middle" class="svg-small">VIII</text>
+                    <text :x="romanX(270, 156)" :y="romanY(270, 156) + 5" text-anchor="middle" class="svg-small">IX</text>
+                    <text :x="romanX(300, 156)" :y="romanY(300, 156) + 5" text-anchor="middle" class="svg-small">X</text>
+                    <text :x="romanX(330, 156)" :y="romanY(330, 156) + 5" text-anchor="middle" class="svg-small">XI</text>
+
+                    <!-- Eight coins of time -->
+                    <g :opacity="coinRingOpacity" aria-hidden="true" style="transition: opacity 700ms ease">
+                      <g :transform="'translate(' + coinX(0).toFixed(1) + ' ' + coinY(0).toFixed(1) + ')'">
+                        <circle r="9" fill="#e8c875" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="#fff6dd" stroke-width="1"/>
+                      </g>
+                      <g :transform="'translate(' + coinX(1).toFixed(1) + ' ' + coinY(1).toFixed(1) + ')'">
+                        <circle r="9" fill="#e8c875" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="#fff6dd" stroke-width="1"/>
+                      </g>
+                      <g :transform="'translate(' + coinX(2).toFixed(1) + ' ' + coinY(2).toFixed(1) + ')'">
+                        <circle r="9" fill="#e8c875" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="#fff6dd" stroke-width="1"/>
+                      </g>
+                      <g :transform="'translate(' + coinX(3).toFixed(1) + ' ' + coinY(3).toFixed(1) + ')'">
+                        <circle r="9" fill="#e8c875" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="#fff6dd" stroke-width="1"/>
+                      </g>
+                      <g :transform="'translate(' + coinX(4).toFixed(1) + ' ' + coinY(4).toFixed(1) + ')'">
+                        <circle r="9" fill="#e8c875" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="#fff6dd" stroke-width="1"/>
+                      </g>
+                      <g :transform="'translate(' + coinX(5).toFixed(1) + ' ' + coinY(5).toFixed(1) + ')'">
+                        <circle r="9" fill="#e8c875" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="#fff6dd" stroke-width="1"/>
+                      </g>
+                      <g :transform="'translate(' + coinX(6).toFixed(1) + ' ' + coinY(6).toFixed(1) + ')'">
+                        <circle r="9" fill="#e8c875" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="#fff6dd" stroke-width="1"/>
+                      </g>
+                      <g :transform="'translate(' + coinX(7).toFixed(1) + ' ' + coinY(7).toFixed(1) + ')'">
+                        <circle r="9" fill="#e8c875" stroke="var(--brass)" stroke-width="1.4"/><circle r="5.5" fill="none" stroke="#fff6dd" stroke-width="1"/>
+                      </g>
+                    </g>
+
+                    <!-- Hourglass -->
+                    <g>
+                      <rect x="332" y="190" width="6" height="156" rx="2" fill="#d2ab59" stroke="var(--ink)" stroke-width="0.8"/>
+                      <rect x="422" y="190" width="6" height="156" rx="2" fill="#d2ab59" stroke="var(--ink)" stroke-width="0.8"/>
+                      <path d="M336 192 H424 L384 264 Q380 268 376 264 Z" fill="#fdfbf5" stroke="var(--ink)" stroke-width="1.4"/>
+                      <path d="M376 272 Q380 268 384 272 L424 344 H336 Z" fill="#fdfbf5" stroke="var(--ink)" stroke-width="1.4"/>
+                      <g clip-path="url(#time-top-clip)">
+                        <rect x="330" :y="264 - 74 * sandTopScale" width="100" :height="74 * sandTopScale" fill="#d8ad4e"/>
+                      </g>
+                      <g clip-path="url(#time-bot-clip)">
+                        <path :d="sandBotD" fill="#d8ad4e"/>
+                      </g>
+                      <line x1="380" y1="264" x2="380" y2="336" stroke="var(--brass)" stroke-width="2.2" stroke-dasharray="4 3" :stroke-dashoffset="mOffset" :opacity="sandStreamOpacity"/>
+                      <rect x="324" y="180" width="112" height="12" rx="3" fill="#e6c77c" stroke="var(--ink)" stroke-width="1.2"/>
+                      <rect x="324" y="344" width="112" height="12" rx="3" fill="#e6c77c" stroke="var(--ink)" stroke-width="1.2"/>
+                      <rect x="334" y="366" width="92" height="25" rx="12.5" fill="#2c251c"/>
+                      <text x="380" y="383" text-anchor="middle" class="svg-small" fill="#f8efd9" letter-spacing="2" x-text="cTime.centerWord"></text>
+                    </g>
+
+                    <!-- Triad of closing medallions -->
+                    <g :opacity="timeTriadOpacity" style="transition: opacity 650ms ease">
+                      <rect x="20" y="48" width="152" height="36" rx="18" fill="#fbf6ea" stroke="var(--brass)" stroke-width="1.2"/>
+                      <text x="96" y="71" text-anchor="middle" class="svg-small" fill="var(--brass-ink)" x-text="cTime.hoursLabel"></text>
+                      <rect x="588" y="48" width="152" height="36" rx="18" fill="#fbf6ea" stroke="var(--brass)" stroke-width="1.2"/>
+                      <text x="664" y="71" text-anchor="middle" class="svg-small" fill="var(--brass-ink)" x-text="cTime.promiseLabel"></text>
+                      <rect x="300" y="484" width="160" height="36" rx="18" fill="#e9f2ec" stroke="var(--teal)" stroke-width="1.2"/>
+                      <text x="380" y="507" text-anchor="middle" class="svg-small" fill="var(--teal-deep)" x-text="cTime.worldLabel"></text>
+                    </g>
+                  </svg>
+                </div>
+                <figcaption class="plate-frame__caption">
+                  <span class="plate-frame__counter" x-text="stepCounter('time')"></span>
+                  <span class="plate-frame__text" aria-live="polite" x-text="captionOf('time')"></span>
+                </figcaption>
+              </figure>
+                <div class="plate-under">
+  <div class="plate-legend-line" x-text="cTime.outerLegend + ' - ' + cTime.innerLegend"></div>
+                  <p class="plate-margin-note" x-text="pTime().marginNote"></p>
+                </div>
+              </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Epilogue -->
+      <section id="epilogue" class="epilogue" aria-labelledby="ep-title">
+        <div class="epilogue__inner">
+          <p class="eyebrow eyebrow--center" x-text="ep.eyebrow"></p>
+          <h2 id="ep-title" class="epilogue__title" x-text="ep.headline"></h2>
+          <p class="epilogue__body" x-text="ep.body"></p>
+
+          <div class="ep-cards">
+            <template x-for="pt in ep.points" :key="pt.numeral">
+              <article class="ep-card">
+                <span class="ep-card__num" x-text="pt.numeral"></span>
+                <h3 class="ep-card__title" x-text="pt.title"></h3>
+                <p class="ep-card__text" x-text="pt.text"></p>
+              </article>
+            </template>
+          </div>
+
+          <div class="epilogue__actions">
+            <button type="button" class="btn-primary" data-return-top @click="jumpTo('prologue')" x-text="ui.returnTopLabel"></button>
+            <button type="button" class="btn-quiet" :aria-pressed="soundOn ? 'true' : 'false'" @click="toggleSound()" x-text="soundLabel"></button>
+          </div>
+
+          <div class="ep-sources">
+            <h3 class="ep-sources__heading" x-text="ep.sourcesHeading"></h3>
+            <ul>
+              <template x-for="s in ep.sources" :key="s">
+                <li x-text="s"></li>
+              </template>
+            </ul>
+            <p class="ep-colophon" x-text="ep.colophonText"></p>
+          </div>
+        </div>
       </section>
-    </template>
-
-    <footer class="colophon">
-      <p>Built with Go (stdlib) + Alpine.js. No tracking, no accounts.</p>
-      <p>Based on “If you Don't Understand CREDIT, You Don't Understand Money” — LITTLE BIT BETTER.</p>
-    </footer>
-  </main>
+    </div>
+  </template>
 
   <script src="/static/js/model.js" defer></script>
-  <script src="/static/js/app.js" defer></script>
-  <script src="/static/js/vendor/alpine-intersect.min.js" defer></script>
+  <script src="/static/js/soundscape.js" defer></script>
+  <script src="/static/js/story.js" defer></script>
   <script src="/static/js/vendor/alpine.min.js" defer></script>
 </body>
 </html>

@@ -106,9 +106,12 @@ func TestMissionScriptOrder(t *testing.T) {
 	}
 	html := string(body)
 	modelIdx := strings.Index(html, "/static/js/model.js")
-	appIdx := strings.Index(html, "/static/js/app.js")
+	appIdx := strings.Index(html, "/static/js/story.js")
+	if appIdx < 0 {
+		appIdx = strings.Index(html, "/static/js/app.js")
+	}
 	if modelIdx < 0 || appIdx < 0 || modelIdx > appIdx {
-		t.Fatalf("expected model.js before app.js, got model=%d app=%d", modelIdx, appIdx)
+		t.Fatalf("expected model.js before page controller script, got model=%d controller=%d", modelIdx, appIdx)
 	}
 	jsRes := get(t, srv, "/static/js/model.js")
 	if jsRes.StatusCode != 200 {

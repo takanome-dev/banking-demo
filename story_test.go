@@ -2,7 +2,9 @@ package main
 
 import (
 	"encoding/json"
+	"net/http"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -133,5 +135,37 @@ func TestStorySchema(t *testing.T) {
 	sources, ok := ep["sources"].([]any)
 	if !ok || len(sources) < 2 {
 		t.Fatalf("epilogue.sources needs >=2 items")
+	}
+}
+
+func TestStoryLandingAssetsAndSVGGuards(t *testing.T) {
+	srv := testServer(t)
+	for _, p := range []string{"/static/css/story.css", "/static/js/story.js", "/static/js/soundscape.js", "/static/js/model.js"} {
+		res := get(t, srv, p)
+		res.Body.Close()
+		if res.StatusCode != http.StatusOK {
+			t.Errorf("GET %s status = %d, want 200", p, res.StatusCode)
+		}
+	}
+
+	htmlBytes, err := os.ReadFile("public/index.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(htmlBytes)
+	for _, ref := range []string{"/static/css/story.css", "/static/js/story.js", "/static/js/soundscape.js", "storyPage"} {
+		if !strings.Contains(html, ref) {
+			t.Errorf("index.html missing reference %s", ref)
+		}
+	}
+	svgRe := regexp.MustCompile(`(?s)<svg\b[^>]*>.*?</svg>`)
+	matches := svgRe.FindAllString(html, -1)
+	if len(matches) < 7 {
+		t.Errorf("expected at least 7 literal inline SVG illustrations, got %d", len(matches))
+	}
+	for i, s := range matches {
+		if strings.Contains(strings.ToLower(s), "<template") {
+			t.Errorf("literal <template inside <svg #%d (breaks SVG namespace)", i)
+		}
 	}
 }

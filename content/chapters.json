@@ -813,8 +813,8 @@
       "enterSoundLabel": "Begin with sound",
       "enterQuietLabel": "Read in silence",
       "scrollHintLabel": "Scroll to turn the first page",
-      "soundOnLabel": "Sound on",
-      "soundOffLabel": "Sound off",
+      "soundOnLabel": "Sound: on",
+      "soundOffLabel": "Sound: off",
       "soundHintLabel": "A live synthesized drone and chimes. Never plays unless you ask.",
       "platePrefix": "Plate",
       "prologueLabel": "Prologue",
@@ -1017,6 +1017,7 @@
       "ledgerTitle": "COMMERCIAL BANK LEDGER",
       "holderHeader": "Account holder",
       "balanceHeader": "Balance",
+      "changeHeader": "Change",
       "paymentButtonLabel": "Pay the baker $12",
       "undoPaymentLabel": "Undo the payment",
       "paymentHintLabel": "Click the plate button to send a payment from your account to the baker's.",
@@ -1072,8 +1073,8 @@
       "principal": 10000
     },
     "erasure": {
-      "loanEntryLabel": "Loan contract remaining",
-      "depositEntryLabel": "Deposit money on public accounts",
+      "loanEntryLabel": "Loan principal",
+      "depositEntryLabel": "Public deposit money",
       "interestBoxLabel": "INTEREST KEPT AS BANK INCOME",
       "deletedStamp": "DELETED",
       "keyButtonLabel": "Turn the principal key",
@@ -1084,7 +1085,9 @@
       "noteDeleted": "Principal crossed out. Matching asset and liability lines shrink together to $0.",
       "noteInterest": "Interest stays behind as income. Paying interest does not recreate principal.",
       "principal": 10000,
-      "interest": 2000
+      "interest": 2000,
+      "keyNote": "Turn the key to strike out principal on both pages.",
+      "interestSub": "Earned separately from the deleted principal."
     },
     "river": {
       "mortgageLabel": "Mortgage credit",
