@@ -23,6 +23,27 @@ go build -o banking-walkthrough . && ./banking-walkthrough
 
 Open http://localhost:8080 and set `PORT` to change the port.
 
+## Docker
+
+Build and run a production image (embedded assets, non-root user, read-only root
+filesystem compatible, healthcheck on `/healthz`):
+
+```sh
+docker build -t banking-walkthrough .
+docker run --rm -p 8080:8080 banking-walkthrough
+```
+
+Or run with Docker Compose:
+
+```sh
+docker compose up -d --build
+docker compose ps
+```
+
+By default Compose binds to `127.0.0.1:8080` on the host. For a full VPS setup
+with HTTPS using Caddy or Nginx, firewall rules, and update steps, see
+[`docs/deploy-vps.md`](docs/deploy-vps.md).
+
 ## Test
 
 ```sh
@@ -108,6 +129,10 @@ CSS). Raw HTML is a static Alpine template shell filled from `/api/chapters`.
 | Path | What |
 |---|---|
 | `main.go` | server: `go:embed` FS, routes, ETag on `/api/chapters`, timeouts, graceful shutdown |
+| `Dockerfile` | multi-stage static Go build on Alpine with non-root `USER` and `/healthz` healthcheck |
+| `docker-compose.yml` | single-service Compose setup with localhost bind, healthcheck, and restart policy |
+| `.dockerignore` | excludes `.git`, docs, tests, and `.env*` from Docker build context |
+| `docs/deploy-vps.md` | VPS deployment guide (Docker Compose, Caddy, Nginx, updates, operations) |
 | `main_test.go` | `httptest` handler smoke tests, JSON validity, ETag 304, 404 |
 | `content/chapters.json` | all user-facing copy, `ui` labels, predictions, mission configs, series data |
 | `content_test.go` | content schema and mission script/gating tests per chapter |

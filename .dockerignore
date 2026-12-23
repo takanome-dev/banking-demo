@@ -1,0 +1,14 @@
+# Keep Docker build context small and never bake local env or VCS data into it.
+.git
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+
+.env
+.env.*
+
+docs
+tests
+*.md
+*.test.js

@@ -1,0 +1,28 @@
+name: banking-walkthrough
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: banking-walkthrough:latest
+    restart: unless-stopped
+    # App drains connections for up to 10s on SIGTERM; give Docker a wider margin before SIGKILL.
+    stop_grace_period: 15s
+    environment:
+      # Container listen port. Matches ports target and healthcheck.
+      PORT: "8080"
+    ports:
+      # Bind to localhost by default so only a reverse proxy on the VPS reaches it.
+      # Override BIND_ADDR=0.0.0.0 and HOST_PORT=<port> via .env for direct exposure.
+      - "${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-8080}:8080"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      # $$ escapes Compose interpolation so the container shell expands ${PORT}.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:$${PORT}/healthz || exit 1"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
